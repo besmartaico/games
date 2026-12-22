@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#07131a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>THE CHRISTMAS MOLE // BeSmartAI Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #07131a; --bg-2: #0b1d26; --panel: #0f2430; --panel-2: #143241; --border: #1f4050;
+      --gold: #f2c14e; --gold-glow: rgba(242,193,78,0.35); --red: #d7263d; --green: #2bb673;
+      --text: #f3f6f4; --dim: #9fb3b9; --faint: #5d7580; --team: #4cc9f0; --mole: #f25f5c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { background: var(--bg); }
+    body {
+      font-family: 'Inter', sans-serif; color: var(--text);
+      background: radial-gradient(1200px 600px at 50% -10%, #12303d 0%, var(--bg) 60%);
+      min-height: 100vh; padding: 14px; max-width: 760px; margin: 0 auto;
+    }
+    body.tv { max-width: 1400px; padding: 24px 32px; font-size: 18px; }
+    h1 { font-family: 'Bebas Neue', sans-serif; font-size: 36px; color: var(--gold); text-shadow: 0 0 18px var(--gold-glow); letter-spacing: 0.04em; }
+    h2 { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--gold); letter-spacing: 0.05em; margin-bottom: 10px; }
+    h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 8px; font-weight: 700; }
+    body.tv h1 { font-size: 56px; } body.tv h2 { font-size: 36px; } body.tv h3 { font-size: 18px; }
+    p { line-height: 1.5; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .panel.private { border-color: #3a5a3a; background: linear-gradient(180deg, #0f2a1f, var(--panel)); }
+    .panel.shared { border-color: #4a3d1a; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .grow { flex: 1; }
+    .center { text-align: center; }
+    .small { font-size: 13px; color: var(--dim); }
+    .muted { color: var(--dim); }
+    .gold { color: var(--gold); }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; min-height: 44px;
+      transition: transform 0.08s, background 0.15s;
+    }
+    button:hover:not(:disabled) { background: #1b4152; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--gold); color: #1a1200; border-color: var(--gold); font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.08em; font-size: 20px; }
+    button.primary:hover:not(:disabled) { background: #ffd56a; box-shadow: 0 0 18px var(--gold-glow); }
+    button.danger { background: #3a1217; border-color: #6b1f28; }
+    button.small { padding: 8px 12px; font-size: 13px; min-height: 36px; }
+    button.chip { padding: 8px 12px; min-height: 36px; font-size: 14px; border-radius: 999px; }
+    button.chip.selected { background: var(--gold); color: #1a1200; border-color: var(--gold); }
+    button.wide { width: 100%; }
+    input[type="text"], textarea {
+      background: var(--bg-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; font-size: 17px; width: 100%; font-family: inherit; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--gold); }
+    textarea { min-height: 90px; resize: vertical; }
+    .code { font-family: 'Bebas Neue', sans-serif; font-size: 56px; letter-spacing: 0.2em; color: var(--gold); text-shadow: 0 0 20px var(--gold-glow); }
+    body.tv .code { font-size: 120px; }
+    .qr-wrap { background: white; border-radius: 12px; padding: 10px; display: inline-block; margin-top: 10px; }
+    .qr-wrap svg { width: 160px; height: 160px; display: block; }
+    body.tv .qr-wrap svg { width: 260px; height: 260px; }
+    .players { display: flex; flex-wrap: wrap; gap: 8px; }
+    .player { background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+    .player.you { border-color: var(--gold); }
+    .player.voted { border-color: var(--green); }
+    body.tv .player { font-size: 20px; padding: 10px 18px; }
+    .toast-container { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { background: #1b2f3a; border: 1px solid var(--border); color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
+    .toast.error { border-color: var(--red); } .toast.ok { border-color: var(--green); }
+
+    /* Header */
+    .hdr { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .hdr .task-name { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: var(--gold); letter-spacing: 0.05em; line-height: 1; }
+    .hdr .task-num { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.12em; }
+    body.tv .hdr .task-name { font-size: 44px; } body.tv .hdr .task-num { font-size: 16px; }
+    .clock { font-family: 'Bebas Neue', sans-serif; font-size: 40px; letter-spacing: 0.06em; color: var(--text); line-height: 1; min-width: 90px; text-align: right; }
+    .clock.warn { color: var(--mole); }
+    body.tv .clock { font-size: 72px; }
+    .pots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .pot { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); }
+    .pot .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
+    .pot .val { font-family: 'Bebas Neue', sans-serif; font-size: 34px; line-height: 1; }
+    .pot.team { background: rgba(76,201,240,0.08); } .pot.team .val { color: var(--team); }
+    .pot.mole { background: rgba(242,95,92,0.08); } .pot.mole .val { color: var(--mole); }
+    body.tv .pot .val { font-size: 60px; } body.tv .pot .lbl { font-size: 15px; }
+    .potbar { height: 8px; border-radius: 999px; background: var(--mole); overflow: hidden; margin-top: 8px; }
+    .potbar > div { height: 100%; background: var(--team); }
+
+    /* Role card */
+    .role-card { border-radius: 18px; padding: 28px 18px; text-align: center; cursor: pointer; border: 2px dashed var(--border); min-height: 180px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+    .role-card.shown.mole { border: 2px solid var(--mole); background: linear-gradient(180deg, #2a1012, var(--panel)); }
+    .role-card.shown.det { border: 2px solid var(--team); background: linear-gradient(180deg, #0d2a36, var(--panel)); }
+    .role-card .big { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 0.08em; }
+
+    /* Carol */
+    .notes { display: flex; flex-direction: column; gap: 10px; }
+    .note { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .note.sent { opacity: 0.6; }
+    .note .pos { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--gold); letter-spacing: 0.05em; }
+    .opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .melody { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+    .melody .slot { width: 30px; height: 30px; border-radius: 6px; background: var(--bg-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--faint); }
+    .melody .slot.in { background: #1d4d3a; border-color: var(--green); color: var(--text); }
+    .melody .slot.playing { background: var(--gold); color: #1a1200; }
+    body.tv .melody .slot { width: 48px; height: 48px; font-size: 16px; }
+
+    /* Reindeer */
+    .sleigh { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+    .slot9 { aspect-ratio: 1 / 1.35; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; text-align: center; padding: 4px; cursor: pointer; gap: 4px; }
+    .slot9 .n { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--dim); }
+    .slot9.filled { background: #1d4d3a; border-color: var(--green); }
+    .slot9.target { border-color: var(--gold); box-shadow: 0 0 10px var(--gold-glow); }
+    .slot9 .nm { font-weight: 700; word-break: break-word; line-height: 1.1; }
+    body.tv .slot9 { font-size: 16px; } body.tv .slot9 .n { font-size: 26px; }
+    .bank { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .clue { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 16px; line-height: 1.4; }
+    .clue .opt { display: block; width: 100%; text-align: left; margin-top: 6px; font-weight: 500; font-size: 15px; }
+    .clue .opt.true { border-color: var(--green); }
+    .clue .opt.false { border-color: #6b1f28; }
+    .tag { display: inline-block; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-right: 6px; vertical-align: middle; }
+    .tag.true { background: var(--green); color: #04150c; } .tag.false { background: var(--red); color: white; }
+
+    /* Suspect */
+    .attr-row { margin-bottom: 8px; }
+    .attr-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 4px; }
+    .lineup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    body.tv .lineup { grid-template-columns: repeat(6, 1fr); }
+    .suspect { background: var(--bg-2); border: 2px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; cursor: pointer; }
+    .suspect.selected { border-color: var(--gold); box-shadow: 0 0 14px var(--gold-glow); }
+    .suspect svg { width: 100%; height: auto; display: block; }
+    .suspect .num { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--gold); }
+    .sketch { max-width: 220px; margin: 0 auto; }
+    .sketch svg { width: 100%; height: auto; display: block; }
+    body.tv .sketch { max-width: 360px; }
+
+    /* Telephone */
+    .tele-input { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
+    .tele-input img { max-width: 100%; max-height: 320px; border-radius: 8px; background: white; }
+    .tele-input .txt { font-size: 22px; font-weight: 700; padding: 8px; }
+    body.tv .tele-input .txt { font-size: 40px; }
+    body.tv .tele-input img { max-height: 520px; }
+    #draw-holder { display: none; }
+    #draw-holder.on { display: block; }
+    canvas.pad { width: 100%; max-width: 360px; aspect-ratio: 1; background: white; border-radius: 12px; display: block; margin: 0 auto; touch-action: none; border: 2px solid var(--border); }
+    .swatches { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+    .swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+    .swatch.on { border-color: var(--gold); }
+    .chain { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .chain .step { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; font-size: 13px; }
+    .chain .step img { width: 100%; border-radius: 6px; background: white; }
+    .chain .step .k { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+    .options { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    body.tv .options { grid-template-columns: 1fr 1fr 1fr; }
+    .options button { text-align: left; font-weight: 500; }
+    .options button.selected { border-color: var(--gold); background: #3a2f12; }
+
+    /* Result and game over */
+    .result-banner { text-align: center; padding: 18px; border-radius: 14px; }
+    .result-banner.win { background: rgba(43,182,115,0.12); border: 1px solid var(--green); }
+    .result-banner.lose { background: rgba(215,38,61,0.12); border: 1px solid var(--red); }
+    .result-banner .big { font-family: 'Bebas Neue', sans-serif; font-size: 38px; letter-spacing: 0.08em; }
+    body.tv .result-banner .big { font-size: 64px; }
+    table.recap { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.recap td, table.recap th { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.recap th { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; }
+    body.tv table.recap { font-size: 20px; }
+    .log { font-size: 12px; color: var(--faint); max-height: 90px; overflow: auto; }
+    details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+    @media (max-width: 420px) { .sleigh { gap: 3px; } .slot9 { font-size: 9px; } .slot9 .n { font-size: 14px; } }
+  </style>
+</head>
+<body>
+  <div class="toast-container" id="toast-container"></div>
+  <div id="app"></div>
+  <div id="draw-holder" class="panel private"></div>
+
+  <script>
+    const API = '/api/mole';
+    const POLL_INTERVAL = 1500;
+    const FART = 0;
+    const qs = new URLSearchParams(location.search);
+    const TV = qs.has('tv');
+    if (TV) document.body.classList.add('tv');
+
+    const state = { session: null, game: null, pollTimer: null, offset: 0, lastKey: null };
+    const ui = {
+      roleShown: false, chip: null, sketch: {}, revealed: false, suspectPick: null, optionPick: null,
+      board: null, boardTask: -1, sketchTask: -1,
+      drawStep: -1, drawColor: '#111111', drawWidth: 5, lastPlayedNote: null, telePrompted: false
+    };
+    const audio = { ctx: null };
+
+    // ===== Session =====
+    const SKEY = TV ? 'mole_tv_session' : 'mole_session';
+    function loadSession() { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
+    function saveSession(s) { try { sessionStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) {} }
+    function clearSession() { sessionStorage.removeItem(SKEY); state.session = null; state.game = null; state.lastKey = null; }
+
+    // ===== API =====
+    async function api(path, body) {
+      const r = await fetch(API + '/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      let data = null;
+      try { data = await r.json(); } catch (e) {}
+      if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
+      return data;
+    }
+    async function doAction(action, payload) {
+      if (!state.session) return;
+      try {
+        const r = await api('action', Object.assign({}, state.session, { action, payload }));
+        pollNow();
+        return r;
+      } catch (e) { toast(e.message, 'error'); throw e; }
+    }
+    function esc(s) { return s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function toast(msg, type) {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast' + (type ? ' ' + type : '');
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; }, 2600);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    // ===== Polling =====
+    let polling = false;
+    async function pollNow() {
+      if (!state.session || polling) return;
+      polling = true;
+      try {
+        const g = await api('state', state.session);
+        state.offset = g.serverNow - Date.now();
+        state.game = g;
+        render();
+      } catch (e) {
+        if (/not found|404|Not a player/.test(String(e.message))) { toast('Game expired or not found', 'error'); clearSession(); render(); }
+      } finally { polling = false; }
+    }
+    async function startPolling() {
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      await pollNow();
+      state.pollTimer = setInterval(pollNow, POLL_INTERVAL);
+    }
+    function now() { return Date.now() + state.offset; }
+
+    // ===== Entry actions =====
+    async function hostGame() {
+      const name = (document.getElementById('host-name').value || '').trim();
+      if (!name) return toast('Enter your name', 'error');
+      try {
+        const r = await api('create', { name });
+        state.session = { code: r.code, playerId: r.playerId, token: r.token };
+        saveSession(state.session); await startPolling();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+    async function joinGame() {
+      const code = (document.getElementById('join-code').value || '').trim().toUpperCase();
+      const name = (document.getElementById('join-name').value || '').trim();
+      if (!code || !name) return toast('Code and name required', 'error');
+      try {
+        const r = await api('join', { code, name });
+        state.session = { code: r.code, playerId: r.playerId, token: r.token };
+        saveSession(state.session); await startPolling();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+    async function watchTv() {
+      const code = (document.getElementById('tv-code').value || '').trim().toUpperCase();
+      if (!code) return toast('Enter the room code', 'error');
+      state.session = { code, playerId: 'tv' };
+      saveSession(state.session); await startPolling();
+    }
+    function exitGame() { if (state.pollTimer) clearInterval(state.pollTimer); clearSession(); ui.roleShown = false; render(); }
+
+    // ===== Render =====
+    function renderKey(g) {
+      return JSON.stringify([g.status, g.state, g.taskIdx, g.task, g.pots, g.players, g.you, g.voted, g.outcome, g.votes, g.mole,
+        ui.roleShown, ui.chip, ui.board, ui.sketch, ui.revealed, ui.suspectPick, ui.optionPick, ui.drawColor]);
+    }
+    function render(force) {
+      const app = document.getElementById('app');
+      if (!state.session) { setDraw(false); return renderWelcome(app); }
+      if (!state.game) { app.innerHTML = '<div class="center" style="padding:40px"><h2>Connecting...</h2></div>'; return; }
+      const g = state.game;
+      const key = renderKey(g);
+      if (!force && key === state.lastKey) return;
+      state.lastKey = key;
+      preserveInputs(() => {
+        if (g.status === 'lobby') renderLobby(app, g);
+        else if (g.state.phase === 'role') renderRole(app, g);
+        else if (g.state.phase === 'task') renderTaskPhase(app, g);
+        else if (g.state.phase === 'accuse') renderAccuse(app, g);
+        else if (g.state.phase === 'gameOver') renderGameOver(app, g);
+      });
+      updateClocks();
+    }
+    function preserveInputs(fn) {
+      const saved = {};
+      document.querySelectorAll('#app input, #app textarea').forEach(el => { if (el.id) saved[el.id] = el.value; });
+      const focusId = document.activeElement && document.activeElement.id;
+      fn();
+      Object.keys(saved).forEach(id => { const el = document.getElementById(id); if (el && !el.value) el.value = saved[id]; });
+      if (focusId) { const el = document.getElementById(focusId); if (el && el.focus) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} } }
+    }
+    function me(g) { return g.you; }
+    function isHost(g) { return !!(g.you && g.you.isHost); }
+
+    // ----- Welcome -----
+    function renderWelcome(app) {
+      const pre = (qs.get('code') || '').toUpperCase();
+      const tvCode = (qs.get('tv') || '').toUpperCase();
+      if (TV) {
+        app.innerHTML = `
+          <div class="stack center" style="padding-top:40px">
+            <h1>🎄 The Christmas Mole</h1>
+            <p class="muted">Shared screen. Enter the room code shown on the host's phone.</p>
+            <div class="panel" style="max-width:420px;margin:0 auto">
+              <input type="text" id="tv-code" placeholder="ROOM CODE" value="${esc(tvCode)}" maxlength="6" style="text-transform:uppercase;text-align:center;font-size:28px;letter-spacing:0.2em">
+              <button class="primary wide" style="margin-top:10px" onclick="watchTv()">Show on this screen</button>
+            </div>
+          </div>`;
+        if (tvCode && tvCode.length === 6) watchTv();
+        return;
+      }
+      app.innerHTML = `
+        <div class="stack">
+          <div class="center" style="padding:10px 0 4px">
+            <h1>🎄 The Christmas Mole</h1>
+            <p class="muted">Solve Christmas tasks together. One of you is secretly working against the room.</p>
+          </div>
+          <div class="panel">
+            <h2>Join a room</h2>
+            <div class="stack" style="gap:8px">
+              <input type="text" id="join-code" placeholder="Room code" value="${esc(pre)}" maxlength="6" style="text-transform:uppercase">
+              <input type="text" id="join-name" placeholder="Your name" maxlength="20">
+              <button class="primary" onclick="joinGame()">Join</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Host a room</h2>
+            <div class="stack" style="gap:8px">
+              <input type="text" id="host-name" placeholder="Your name" maxlength="20">
+              <button onclick="hostGame()">Create room</button>
+            </div>
+          </div>
+          <details class="panel">
+            <summary>How it works</summary>
+            <div class="stack" style="margin-top:10px;font-size:14px;line-height:1.5">
+              <p><b>Four tasks</b>, each worth 100 points and each on a clock. Every player's phone holds part of the solution. Solve fast and the points go to the <b class="gold">Team</b>. Solve slowly or fail, and they go to the <b style="color:var(--mole)">Mole</b>.</p>
+              <p><b>One player is the Mole.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
+              <p><b>At the end, vote.</b> A majority on the Mole wins it for the team no matter the score. A majority on an innocent hands the game to the Mole. No majority, and the bigger pot wins (ties to the Mole).</p>
+              <p class="small">Shared screen: open <b>${esc(location.origin + location.pathname)}?tv=CODE</b> on a TV browser.</p>
+            </div>
+          </details>
+          <p class="center small"><a href="/" style="color:var(--dim)">← BeSmart Games</a></p>
+        </div>`;
+    }
+
+    // ----- Lobby -----
+    const _qr = {};
+    function qrSvgFor(code) {
+      if (typeof qrcode === 'undefined') return '';
+      if (_qr[code]) return _qr[code];
+      const q = qrcode(0, 'L'); q.addData(location.origin + location.pathname + '?code=' + code); q.make();
+      return (_qr[code] = q.createSvgTag({ cellSize: 4, scalable: true }));
+    }
+    function playersHtml(g, extraClass) {
+      return `<div class="players">${g.players.map(p => `<span class="player ${g.you && p.id === g.you.id ? 'you' : ''} ${extraClass ? extraClass(p) : ''}">${esc(p.name)}${p.id === g.host ? ' 👑' : ''}</span>`).join('')}</div>`;
+    }
+    function renderLobby(app, g) {
+      const host = isHost(g);
+      const can = g.players.length >= 3;
+      app.innerHTML = `
+        <div class="stack">
+          <div class="panel center">
+            <div class="code">${esc(g.code)}</div>
+            <div class="small">Room code</div>
+            <div class="qr-wrap" id="qr-wrap"></div>
+            <p class="small" style="margin-top:8px">Scan to join on a phone</p>
+          </div>
+          <div class="panel">
+            <h3>Players (${g.players.length})</h3>
+            ${playersHtml(g)}
+          </div>
+          ${TV ? `<p class="center muted">Waiting for the host to start...</p>` : host
+            ? `<button class="primary" onclick="doAction('startGame')" ${can ? '' : 'disabled'}>${can ? 'Start the game' : 'Need at least 3 players'}</button>
+               <p class="small center">Shared screen: open <b>${esc(location.host + location.pathname)}?tv=${esc(g.code)}</b> on a TV.</p>`
+            : `<p class="center muted">Waiting for the host to start...</p>`}
+          ${TV ? '' : `<button class="small" onclick="exitGame()">Leave</button>`}
+        </div>`;
+      const w = document.getElementById('qr-wrap'); if (w) w.innerHTML = qrSvgFor(g.code);
+    }
+
+    // ----- Role reveal -----
+    function renderRole(app, g) {
+      if (TV || !g.you) {
+        app.innerHTML = `<div class="stack center" style="padding-top:30px">
+          <h1>Roles are dealt</h1>
+          <p class="muted" style="font-size:1.2em">Everyone: tap the card on your phone to see your role. Keep it to yourself.</p>
+          <div class="panel">${playersHtml(g)}</div>
+        </div>`;
+        return;
+      }
+      const mole = g.you.role === 'mole';
+      app.innerHTML = `
+        <div class="stack">
+          <h2 class="center">Your role</h2>
+          <div class="role-card ${ui.roleShown ? 'shown ' + (mole ? 'mole' : 'det') : ''}" onclick="ui.roleShown=!ui.roleShown;render(true)">
+            ${ui.roleShown ? (mole
+              ? `<div class="big" style="color:var(--mole)">You are THE MOLE</div>
+                 <p>Blend in. On every task your phone shows the true piece <b>and</b> wrong ones. Show or say whichever you like. Slow the room down. Nobody can see your screen.</p>
+                 <p class="small">You win if the Mole pot is bigger at the end, or if the room pins it on an innocent player.</p>`
+              : `<div class="big" style="color:var(--team)">You are a DETECTIVE</div>
+                 <p>Work fast, work together. Everything on your phone is true. Someone in the room is lying.</p>
+                 <p class="small">The team wins by out-scoring the Mole, or by naming them in the final vote.</p>`)
+              : `<div class="big muted">Tap to reveal</div><p class="small">Tap again to hide</p>`}
+          </div>
+          ${isHost(g) ? `<button class="primary" onclick="doAction('beginTasks')">Everyone has looked. Begin the tasks</button>` : `<p class="center muted">Waiting for the host...</p>`}
+        </div>`;
+    }
+
+    // ----- Task phase -----
+    function headerHtml(g) {
+      const t = g.task;
+      const total = g.pots.team + g.pots.mole || 1;
+      const pct = Math.round(100 * g.pots.team / total);
+      const clock = t.status === 'active'
+        ? `<div class="clock" data-end="${t.startedAt + t.duration * 1000}">--:--</div>`
+        : `<div class="clock muted">${fmt(t.duration)}</div>`;
+      return `<div class="panel">
+        <div class="hdr">
+          <div><div class="task-num">Task ${g.taskIdx + 1} of ${g.taskCount}</div><div class="task-name">${esc(t.title)}</div></div>
+          ${clock}
+        </div>
+        <div class="pots">
+          <div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div>
+          <div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div>
+        </div>
+        <div class="potbar"><div style="width:${g.pots.team + g.pots.mole ? pct : 50}%"></div></div>
+      </div>`;
+    }
+    function fmt(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+    function updateClocks() {
+      document.querySelectorAll('.clock[data-end]').forEach(el => {
+        const left = (Number(el.dataset.end) - now()) / 1000;
+        el.textContent = fmt(left);
+        const total = state.game && state.game.task ? state.game.task.duration : 1;
+        el.classList.toggle('warn', left < total / 2);
+      });
+      document.querySelectorAll('[data-step-end]').forEach(el => {
+        const left = Math.max(0, (Number(el.dataset.stepEnd) - now()) / 1000);
+        el.textContent = Math.ceil(left) + 's';
+        if (left <= 0.3 && el.dataset.auto === '1' && !el.dataset.fired) { el.dataset.fired = '1'; teleAutoSubmit(); }
+      });
+    }
+    setInterval(updateClocks, 400);
+
+    function renderTaskPhase(app, g) {
+      const t = g.task;
+      let body = '';
+      if (t.status === 'brief') body = briefHtml(g);
+      else if (t.status === 'active') body = activeHtml(g);
+      else body = resultHtml(g);
+      app.innerHTML = `<div class="stack">${headerHtml(g)}${body}</div>`;
+      afterRender(g);
+    }
+
+    function briefHtml(g) {
+      const t = g.task;
+      return `<div class="panel shared">
+          <h2>Up next: ${esc(t.title)}</h2>
+          <p style="font-size:1.05em">${esc(t.brief)}</p>
+          <p class="small" style="margin-top:8px">Clock: ${fmt(t.duration)}. Under half time and the team wins the task's points. Fail it and the Mole takes all 100.</p>
+        </div>
+        ${isHost(g) ? `<button class="primary" onclick="doAction('beginTask')">Begin. Start the clock</button>` : `<p class="center muted">The host starts the clock.</p>`}`;
+    }
+
+    function activeHtml(g) {
+      const t = g.task;
+      if (t.type === 'carol') return carolHtml(g);
+      if (t.type === 'reindeer') return reindeerHtml(g);
+      if (t.type === 'suspect') return suspectHtml(g);
+      if (t.type === 'telephone') return telephoneHtml(g);
+      return '';
+    }
+    function triesHtml(t) { return `<span class="small">${t.triesLeft} ${t.triesLeft === 1 ? 'try' : 'tries'} left${t.lastWrong ? ' · last answer was wrong' : ''}</span>`; }
+
+    // ===== Audio =====
+    function ctx() {
+      if (!audio.ctx) audio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      return audio.ctx;
+    }
+    const BEAT = 0.5; // seconds per beat (120 bpm)
+    function playNote(midi, beats, at) {
+      const c = ctx(); const t0 = at != null ? at : c.currentTime;
+      if (midi === FART) return playFart(t0);
+      const dur = Math.max(0.15, beats * BEAT * 0.92);
+      const o = c.createOscillator(); const gnode = c.createGain();
+      o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+      gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+      gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(gnode).connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    function playFart(t0) {
+      const c = ctx();
+      const o = c.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + 0.45);
+      const lfo = c.createOscillator(); lfo.frequency.value = 28; const lg = c.createGain(); lg.gain.value = 25;
+      lfo.connect(lg).connect(o.frequency);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
+      const gnode = c.createGain(); gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.7, t0 + 0.03); gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+      o.connect(f).connect(gnode).connect(c.destination); o.start(t0); lfo.start(t0); o.stop(t0 + 0.55); lfo.stop(t0 + 0.55);
+    }
+    function previewNote(midi, beats) { playNote(midi, beats || 1); }
+    function playMelody() {
+      const g = state.game; if (!g || !g.task || !g.task.pub.melody) return;
+      const c = ctx(); let t = c.currentTime + 0.1;
+      const slots = document.querySelectorAll('.melody .slot');
+      g.task.pub.melody.forEach((m, i) => {
+        const beats = g.task.pub.beats[i];
+        if (m != null) playNote(m, beats, t);
+        const delay = (t - c.currentTime) * 1000;
+        setTimeout(() => { slots.forEach(s => s.classList.remove('playing')); if (slots[i]) slots[i].classList.add('playing'); }, delay);
+        t += beats * BEAT;
+      });
+      setTimeout(() => slots.forEach(s => s.classList.remove('playing')), (t - c.currentTime) * 1000 + 100);
+    }
+    function playSolution(melody, beats) {
+      const c = ctx(); let t = c.currentTime + 0.1;
+      melody.forEach((m, i) => { playNote(m, beats[i], t); t += beats[i] * BEAT; });
+    }
+
+    // ===== Task: Carol =====
+    function carolHtml(g) {
+      const t = g.task, pub = t.pub;
+      const mine = g.you && g.you.task && g.you.task.notes;
+      let priv = '';
+      if (mine) {
+        priv = `<div class="panel private"><h3>Your notes (private)</h3>
+          <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Pick which sound goes in. Only you see these options.' : 'Listen quietly, then submit each note.'}</p>
+          <div class="notes">${mine.map(n => `
+            <div class="note ${n.submitted ? 'sent' : ''}">
+              <div class="row"><span class="pos">Note ${n.pos + 1} <span class="small">of ${pub.total}</span></span><span class="grow"></span>
+                ${n.submitted ? '<span class="small">✓ sent</span>' : (n.options ? '' : `<button class="small" onclick="previewNote(${n.midi},${n.beats})">▶ Listen</button><button class="small primary" onclick="submitNote(${n.pos},${n.midi})">Submit</button>`)}
+              </div>
+              ${!n.submitted && n.options ? `<div class="opts">${n.options.map(o => `<button class="chip" onclick="previewNote(${o.midi},${n.beats})">▶ ${esc(o.label)}</button>`).join('')}</div>
+                <div class="opts">${n.options.map(o => `<button class="chip small" onclick="submitNote(${n.pos},${o.midi})">Send ${esc(o.label.toLowerCase())}</button>`).join('')}</div>` : ''}
+            </div>`).join('')}</div></div>`;
+      }
+      const strip = `<div class="melody">${pub.melody.map((m, i) => `<div class="slot ${m != null ? 'in' : ''}">${i + 1}</div>`).join('')}</div>`;
+      const shared = `<div class="panel shared"><h3>Shared screen</h3>
+        <div class="row"><b>${pub.submittedCount} of ${pub.total} notes in</b><span class="grow"></span><button onclick="playMelody()">▶ Play the melody</button></div>
+        ${strip}
+        <p class="small">Missing notes play as silence. Nobody is told who sent what.</p>
+        ${isHost(g) ? `<div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="Name the carol..." onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()">Guess</button></div>${triesHtml(t)}` : `<p class="small" style="margin-top:8px">The host types the title. ${triesHtml(t)}</p>`}
+      </div>`;
+      return priv + shared;
+    }
+    async function submitNote(pos, midi) { try { await doAction('submitNote', { pos, midi }); } catch (e) {} }
+    async function answerCarol() {
+      const el = document.getElementById('answer-input'); const answer = (el.value || '').trim(); if (!answer) return;
+      try { const r = await doAction('answer', { answer }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Not it. One try left.', 'error'); el.value = ''; } } catch (e) {}
+    }
+
+    // ===== Task: Reindeer =====
+    function reindeerHtml(g) {
+      const t = g.task, host = isHost(g);
+      // The host's own taps are the source of truth on the host device; a poll can carry an older board.
+      if (host && ui.boardTask !== g.taskIdx) { ui.board = [...((t.board && t.board.order) || new Array(9).fill(null))]; ui.boardTask = g.taskIdx; }
+      const order = host ? ui.board : ((t.board && t.board.order) || new Array(9).fill(null));
+      const placed = new Set(order.filter(Boolean));
+      const bank = t.pub.names.filter(n => !placed.has(n));
+      const clues = g.you && g.you.task && g.you.task.clues;
+      const priv = clues ? `<div class="panel private"><h3>Your facts (private)</h3>
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read ONE line from each box aloud. The green one is true; the red ones are not.' : 'Read these out loud. They are all true.'}</p>
+        <div class="stack" style="gap:8px">${clues.map(c => c.options
+          ? `<div class="clue">${c.options.map(o => `<button class="opt ${o.isTrue ? 'true' : 'false'}"><span class="tag ${o.isTrue ? 'true' : 'false'}">${o.isTrue ? 'true' : 'false'}</span>${esc(o.text)}</button>`).join('')}</div>`
+          : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
+      const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
+        <div class="sleigh">${order.map((n, i) => `<div class="slot9 ${n ? 'filled' : ''} ${host && ui.chip && !n ? 'target' : ''}" ${host ? `onclick="slotTap(${i})"` : ''}><span class="n">${i + 1}</span><span class="nm">${n ? esc(n) : ''}</span></div>`).join('')}</div>
+        ${host ? `<div class="bank">${bank.map(n => `<button class="chip ${ui.chip === n ? 'selected' : ''}" onclick="chipTap('${n}')">${esc(n)}</button>`).join('')}</div>
+          <p class="small" style="margin-top:8px">Tap a reindeer, then a slot. Tap a placed reindeer to remove it.</p>
+          <div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerReindeer()" ${placed.size === 9 ? '' : 'disabled'}>Submit the lineup</button>${triesHtml(t)}</div>`
+          : `<p class="small" style="margin-top:8px">The host arranges the reindeer. ${triesHtml(t)}</p>`}
+      </div>`;
+      return priv + board;
+    }
+    function boardOrder() { return [...(ui.board || new Array(9).fill(null))]; }
+    function chipTap(name) { ui.chip = ui.chip === name ? null : name; render(true); }
+    function slotTap(i) {
+      const order = boardOrder();
+      if (order[i]) { order[i] = null; }
+      else if (ui.chip) { order[i] = ui.chip; ui.chip = null; }
+      else return;
+      ui.board = order; render(true); syncBoard({ order });
+    }
+    let boardTimer = null, boardPending = null;
+    function syncBoard(board) {
+      boardPending = board;
+      if (boardTimer) return;
+      boardTimer = setTimeout(async () => { boardTimer = null; const b = boardPending; boardPending = null; try { await api('action', Object.assign({}, state.session, { action: 'board', payload: { board: b } })); } catch (e) {} }, 250);
+    }
+    async function answerReindeer() {
+      try { const r = await doAction('answer', { order: boardOrder() }); if (r && !r.solved) toast(r.failed ? 'Wrong. Out of tries.' : 'Not right. One try left.', 'error'); } catch (e) {}
+    }
+
+    // ===== Task: Suspect =====
+    const ATTRS = [
+      { key: 'hat', label: 'Hat', values: [['santa','Santa hat'],['elf','Elf hat'],['beanie','Beanie'],['earmuffs','Earmuffs'],['tophat','Top hat'],['none','No hat']] },
+      { key: 'scarf', label: 'Scarf', values: [['red','Red'],['green','Green'],['blue','Blue'],['purple','Purple'],['yellow','Yellow'],['none','None']] },
+      { key: 'glasses', label: 'Glasses', values: [['none','None'],['round','Round'],['square','Square']] },
+      { key: 'face', label: 'Facial hair', values: [['clean','Clean-shaven'],['mustache','Mustache'],['beard','Beard']] },
+      { key: 'nose', label: 'Nose', values: [['red','Red'],['button','Button'],['long','Long']] },
+      { key: 'mouth', label: 'Expression', values: [['smile','Smile'],['frown','Frown'],['gasp','Gasp']] },
+      { key: 'item', label: 'Holding', values: [['candy','Candy cane'],['gift','Gift'],['bell','Bell'],['globe','Snow globe'],['none','Nothing']] }
+    ];
+    const SCARF = { red: '#d7263d', green: '#2bb673', blue: '#3a86ff', purple: '#8e44ad', yellow: '#f2c14e' };
+    function faceSvg(f) {
+      f = f || {};
+      let s = `<svg viewBox="0 0 120 140" xmlns="http://www.w3.org/2000/svg">`;
+      s += `<rect width="120" height="140" rx="10" fill="#fdf6e3"/>`;
+      // scarf
+      if (f.scarf && f.scarf !== 'none') s += `<rect x="28" y="96" width="64" height="18" rx="6" fill="${SCARF[f.scarf]}"/><rect x="70" y="104" width="14" height="30" rx="4" fill="${SCARF[f.scarf]}"/>`;
+      // head
+      s += `<circle cx="60" cy="68" r="34" fill="#f5cba7" stroke="#b07c5b" stroke-width="2"/>`;
+      // eyes
+      s += `<circle cx="47" cy="62" r="3.2" fill="#222"/><circle cx="73" cy="62" r="3.2" fill="#222"/>`;
+      // nose
+      if (f.nose === 'red') s += `<circle cx="60" cy="74" r="7" fill="#e63946"/>`;
+      else if (f.nose === 'long') s += `<polygon points="60,66 54,82 66,80" fill="#e8a87c" stroke="#b07c5b" stroke-width="1"/>`;
+      else if (f.nose === 'button') s += `<circle cx="60" cy="74" r="3.5" fill="#e8a87c" stroke="#b07c5b" stroke-width="1"/>`;
+      // mouth
+      if (f.mouth === 'smile') s += `<path d="M46 84 Q60 98 74 84" stroke="#222" stroke-width="2.5" fill="none"/>`;
+      else if (f.mouth === 'frown') s += `<path d="M46 92 Q60 80 74 92" stroke="#222" stroke-width="2.5" fill="none"/>`;
+      else if (f.mouth === 'gasp') s += `<ellipse cx="60" cy="88" rx="6" ry="8" fill="#222"/>`;
+      // facial hair
+      if (f.face === 'mustache') s += `<path d="M44 80 Q52 74 60 80 Q68 74 76 80 Q68 86 60 82 Q52 86 44 80Z" fill="#4a3728"/>`;
+      else if (f.face === 'beard') s += `<path d="M30 74 Q34 112 60 116 Q86 112 90 74 Q80 96 60 96 Q40 96 30 74Z" fill="#4a3728"/>` + (f.mouth === 'smile' ? `<path d="M48 86 Q60 96 72 86" stroke="#f5cba7" stroke-width="2" fill="none"/>` : '');
+      // glasses
+      if (f.glasses === 'round') s += `<circle cx="47" cy="62" r="9" fill="none" stroke="#222" stroke-width="2.2"/><circle cx="73" cy="62" r="9" fill="none" stroke="#222" stroke-width="2.2"/><line x1="56" y1="62" x2="64" y2="62" stroke="#222" stroke-width="2"/>`;
+      else if (f.glasses === 'square') s += `<rect x="37" y="54" width="19" height="15" rx="2" fill="none" stroke="#222" stroke-width="2.2"/><rect x="64" y="54" width="19" height="15" rx="2" fill="none" stroke="#222" stroke-width="2.2"/><line x1="56" y1="61" x2="64" y2="61" stroke="#222" stroke-width="2"/>`;
+      // hat
+      if (f.hat === 'santa') s += `<path d="M28 44 Q60 -4 96 36 L92 46 Q60 30 30 50Z" fill="#d7263d"/><rect x="24" y="40" width="72" height="12" rx="6" fill="white"/><circle cx="97" cy="34" r="7" fill="white"/>`;
+      else if (f.hat === 'elf') s += `<path d="M30 46 L60 2 L90 46Z" fill="#2bb673"/><rect x="26" y="42" width="68" height="9" rx="4" fill="#d7263d"/><circle cx="60" cy="3" r="5" fill="#f2c14e"/>`;
+      else if (f.hat === 'beanie') s += `<path d="M28 48 Q28 18 60 18 Q92 18 92 48Z" fill="#3a86ff"/><rect x="26" y="42" width="68" height="10" rx="5" fill="#1d4ed8"/><circle cx="60" cy="18" r="6" fill="#f2c14e"/>`;
+      else if (f.hat === 'earmuffs') s += `<path d="M30 56 Q60 22 90 56" stroke="#8e44ad" stroke-width="4" fill="none"/><circle cx="29" cy="62" r="9" fill="#c084fc" stroke="#8e44ad" stroke-width="2"/><circle cx="91" cy="62" r="9" fill="#c084fc" stroke="#8e44ad" stroke-width="2"/>`;
+      else if (f.hat === 'tophat') s += `<rect x="36" y="6" width="48" height="36" fill="#111"/><rect x="24" y="38" width="72" height="8" rx="3" fill="#111"/><rect x="36" y="30" width="48" height="6" fill="#d7263d"/>`;
+      // item
+      const item = { candy: '🍬', gift: '🎁', bell: '🔔', globe: '❄️' }[f.item];
+      if (item) s += (f.item === 'globe' ? `<circle cx="100" cy="118" r="13" fill="#dff3ff" stroke="#555" stroke-width="2"/><rect x="90" y="128" width="20" height="6" fill="#555"/>` : '') + `<text x="100" y="124" font-size="18" text-anchor="middle">${item}</text>`;
+      return s + `</svg>`;
+    }
+    function suspectHtml(g) {
+      const t = g.task, host = isHost(g);
+      const board = t.board || { sketch: {}, revealed: false };
+      if (host && ui.sketchTask !== g.taskIdx) { ui.sketch = Object.assign({}, board.sketch || {}); ui.revealed = !!board.revealed; ui.sketchTask = g.taskIdx; }
+      const sketch = host ? ui.sketch : (board.sketch || {});
+      const revealed = host ? ui.revealed : !!board.revealed;
+      const clues = g.you && g.you.task && g.you.task.clues;
+      const priv = clues ? `<div class="panel private"><h3>Your features (private)</h3>
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Call out ONE line from each box. Green is true; red is not.' : 'Call these out. They are all true.'}</p>
+        <div class="stack" style="gap:8px">${clues.map(c => c.options
+          ? `<div class="clue">${c.options.map(o => `<button class="opt ${o.isTrue ? 'true' : 'false'}"><span class="tag ${o.isTrue ? 'true' : 'false'}">${o.isTrue ? 'true' : 'false'}</span>${esc(o.text)}</button>`).join('')}</div>`
+          : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
+      let shared = `<div class="panel shared"><h3>Shared screen · the sketch</h3>
+        <div class="sketch">${faceSvg(sketch)}</div>`;
+      if (host) {
+        shared += ATTRS.map(a => `<div class="attr-row"><div class="lbl">${a.label}</div><div class="row" style="gap:6px">${a.values.map(([id, lbl]) => `<button class="chip small ${sketch[a.key] === id ? 'selected' : ''}" onclick="sketchPick('${a.key}','${id}')">${lbl}</button>`).join('')}</div></div>`).join('');
+        shared += `<div class="row" style="margin-top:10px"><button class="grow" onclick="revealLineup(${revealed ? 'false' : 'true'})">${revealed ? 'Hide the lineup' : 'Reveal the lineup'}</button></div>`;
+      }
+      if (revealed) {
+        shared += `<h3 style="margin-top:14px">The lineup</h3><div class="lineup">${t.pub.lineup.map((s, i) => `<div class="suspect ${ui.suspectPick === i ? 'selected' : ''}" ${host ? `onclick="ui.suspectPick=${i};render(true)"` : ''}><div class="num">#${i + 1}</div>${faceSvg(s)}</div>`).join('')}</div>`;
+        if (host) shared += `<div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerSuspect()" ${ui.suspectPick == null ? 'disabled' : ''}>Accuse suspect ${ui.suspectPick == null ? '' : '#' + (ui.suspectPick + 1)}</button>${triesHtml(t)}</div>`;
+      }
+      if (!host) shared += `<p class="small" style="margin-top:8px">The host builds the sketch and picks from the lineup. ${triesHtml(t)}</p>`;
+      return priv + shared + '</div>';
+    }
+    function sketchPick(key, id) { ui.sketch[key] = ui.sketch[key] === id ? undefined : id; render(true); syncBoard({ sketch: ui.sketch, revealed: ui.revealed }); }
+    function revealLineup(v) { ui.revealed = v; render(true); syncBoard({ sketch: ui.sketch, revealed: v }); }
+    async function answerSuspect() {
+      try { const r = await doAction('answer', { suspect: ui.suspectPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Not them. One try left.', 'error'); ui.suspectPick = null; } } catch (e) {}
+    }
+
+    // ===== Task: Telephone =====
+    function telephoneHtml(g) {
+      const t = g.task, pub = t.pub, host = isHost(g);
+      const yt = g.you && g.you.task;
+      let priv = '';
+      if (yt && yt.yourTurn) {
+        const kind = pub.stepKind;
+        priv = `<div class="panel private"><h3>Your turn · ${kind === 'draw' ? 'draw this' : 'describe this drawing'} · <span data-step-end="${pub.stepDeadline}" data-auto="1">--</span></h3>
+          <div class="tele-input">${yt.input.kind === 'draw' ? `<img src="${yt.input.content}" alt="previous drawing">` : `<div class="txt">${esc(yt.input.content)}</div>`}</div>
+          ${kind === 'text' ? `<textarea id="tele-text" placeholder="What is happening in this picture?" maxlength="140" style="margin-top:10px"></textarea><button class="primary wide" style="margin-top:8px" onclick="teleSubmitText()">Send it down the line</button>` : `<p class="small" style="margin-top:8px">Draw below. It sends automatically when the clock hits zero.</p>`}
+        </div>`;
+      } else if (yt) {
+        priv = `<div class="panel private"><h3>Telephone</h3><p>${yt.done ? 'You have had your turn. Sit back.' : 'Your turn is coming. Watch your phone.'}</p></div>`;
+      }
+      let shared = `<div class="panel shared"><h3>Shared screen</h3>`;
+      if (!pub.guessing) {
+        shared += `<p><b>Step ${pub.stepIdx + 1} of ${pub.stepsTotal}:</b> someone is ${pub.stepKind === 'draw' ? 'drawing' : 'writing a description'}. <span class="muted">Step clock: <span data-step-end="${pub.stepDeadline}">--</span></span></p>
+          <p class="small">The chain is secret. Only the final result will be shown.</p>`;
+        if (host) shared += `<button class="small danger" style="margin-top:8px" onclick="doAction('telephoneSkip')">Skip a stuck player</button>`;
+      } else {
+        shared += `<p><b>The chain is done.</b> This is what came out the other end:</p>
+          <div class="tele-input" style="margin:10px 0">${pub.final.kind === 'draw' ? `<img src="${pub.final.content}" alt="final drawing">` : `<div class="txt">${esc(pub.final.content)}</div>`}</div>
+          <h3>What was the original scene?</h3>
+          <div class="options">${pub.options.map((o, i) => `<button class="${ui.optionPick === i ? 'selected' : ''}" ${host ? `onclick="ui.optionPick=${i};render(true)"` : ''}>${i + 1}. ${esc(o)}</button>`).join('')}</div>
+          ${host ? `<div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerTelephone()" ${ui.optionPick == null ? 'disabled' : ''}>Lock it in</button>${triesHtml(t)}</div>` : `<p class="small" style="margin-top:8px">The host picks. ${triesHtml(t)}</p>`}`;
+      }
+      return priv + shared + '</div>';
+    }
+    async function teleSubmitText() {
+      const el = document.getElementById('tele-text'); const text = (el && el.value || '').trim();
+      if (!text) return toast('Write something first', 'error');
+      try { await doAction('telephoneSubmit', { text }); } catch (e) {}
+    }
+    async function teleSubmitDrawing() {
+      const c = document.getElementById('pad'); if (!c) return;
+      let img = exportPng(c, 300);
+      if (img.length > 110000) img = exportPng(c, 220);
+      try { await doAction('telephoneSubmit', { image: img }); setDraw(false); } catch (e) {}
+    }
+    function teleAutoSubmit() {
+      const g = state.game; if (!g || !g.task || g.task.type !== 'telephone' || !g.you || !g.you.task || !g.you.task.yourTurn) return;
+      if (g.task.pub.stepKind === 'draw') teleSubmitDrawing();
+      else { const el = document.getElementById('tele-text'); const text = (el && el.value || '').trim() || '(ran out of time)'; doAction('telephoneSubmit', { text }).catch(() => {}); }
+    }
+    async function answerTelephone() {
+      try { const r = await doAction('answer', { choice: ui.optionPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Nope. One try left.', 'error'); ui.optionPick = null; } } catch (e) {}
+    }
+
+    // Drawing pad lives outside #app so polling re-renders never wipe it.
+    function setDraw(on) {
+      const h = document.getElementById('draw-holder');
+      h.classList.toggle('on', !!on);
+      if (!on) { h.innerHTML = ''; ui.drawStep = -1; }
+    }
+    function ensureDrawPad(stepIdx) {
+      const h = document.getElementById('draw-holder');
+      if (ui.drawStep === stepIdx && h.classList.contains('on')) return;
+      ui.drawStep = stepIdx;
+      h.classList.add('on');
+      h.innerHTML = `<canvas class="pad" id="pad" width="600" height="600"></canvas>
+        <div class="swatches">${['#111111', '#d7263d', '#2bb673', '#3a86ff', '#f2c14e', '#8e44ad', '#f5cba7'].map(c => `<div class="swatch ${c === ui.drawColor ? 'on' : ''}" style="background:${c}" onclick="setColor('${c}')"></div>`).join('')}
+          <button class="small" onclick="setWidth(ui.drawWidth===5?14:5)">Thick/Thin</button><button class="small" onclick="clearPad()">Clear</button></div>
+        <button class="primary wide" onclick="teleSubmitDrawing()">Send the drawing</button>`;
+      const c = document.getElementById('pad'); const x = c.getContext('2d');
+      x.fillStyle = 'white'; x.fillRect(0, 0, c.width, c.height); x.lineCap = 'round'; x.lineJoin = 'round';
+      let drawing = false, last = null;
+      const pt = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height }; };
+      c.addEventListener('pointerdown', e => { drawing = true; last = pt(e); c.setPointerCapture(e.pointerId); x.beginPath(); x.arc(last.x, last.y, ui.drawWidth * 1.0, 0, Math.PI * 2); x.fillStyle = ui.drawColor; x.fill(); });
+      c.addEventListener('pointermove', e => { if (!drawing) return; const p = pt(e); x.strokeStyle = ui.drawColor; x.lineWidth = ui.drawWidth * 2; x.beginPath(); x.moveTo(last.x, last.y); x.lineTo(p.x, p.y); x.stroke(); last = p; });
+      const up = () => { drawing = false; };
+      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', up);
+    }
+    function setColor(c) { ui.drawColor = c; document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('on', s.style.backgroundColor === hexToRgb(c))); }
+    function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`; }
+    function setWidth(w) { ui.drawWidth = w; }
+    function clearPad() { const c = document.getElementById('pad'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = 'white'; x.fillRect(0, 0, c.width, c.height); }
+    function exportPng(c, size) {
+      const o = document.createElement('canvas'); o.width = size; o.height = size;
+      const x = o.getContext('2d'); x.fillStyle = 'white'; x.fillRect(0, 0, size, size); x.drawImage(c, 0, 0, size, size);
+      return o.toDataURL('image/png');
+    }
+    function afterRender(g) {
+      const t = g.task;
+      const myDraw = t && t.type === 'telephone' && t.status === 'active' && g.you && g.you.task && g.you.task.yourTurn && t.pub.stepKind === 'draw';
+      if (myDraw) ensureDrawPad(t.pub.stepIdx); else setDraw(false);
+      if (t && t.type !== 'suspect') { ui.suspectPick = null; }
+      if (t && t.status !== 'active') { ui.chip = null; ui.optionPick = null; }
+    }
+
+    // ----- Result -----
+    function resultHtml(g) {
+      const t = g.task, r = t.result, s = r.solution;
+      let detail = '';
+      if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p><button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(t.pub.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick="playMelody()">▶ Play what was submitted</button>`;
+      else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
+      else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
+      else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">The whole chain, in order. No names.</p>
+        <div class="chain">${s.chain.map((st, i) => `<div class="step"><div class="k">Step ${i + 1} · ${st.kind}</div>${st.content == null ? '<span class="muted">(skipped)</span>' : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div>`;
+      return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">
+          <div class="big">${r.solved ? 'SOLVED' : 'FAILED'}</div>
+          <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}` : (r.seconds >= t.duration ? 'the clock ran out' : 'out of tries')}</div>
+          <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Mole +${r.molePts}</span></div>
+        </div>
+        <div class="panel shared">${detail}</div>
+        ${isHost(g) ? `<button class="primary" onclick="doAction('nextTask')">${g.taskIdx + 1 < g.taskCount ? 'Next task' : 'Time to vote'}</button>` : ''}`;
+    }
+
+    // ----- Accusation -----
+    function renderAccuse(app, g) {
+      const voted = new Set(g.voted);
+      const list = playersHtml(g, p => voted.has(p.id) ? 'voted' : '');
+      let mine = '';
+      if (g.you) {
+        mine = `<div class="panel private"><h3>Who is the Mole?</h3>
+          <div class="options">${g.players.filter(p => p.id !== g.you.id).map(p => `<button class="${g.you.vote === p.id ? 'selected' : ''}" onclick="doAction('vote',{targetId:'${p.id}'})">${esc(p.name)}</button>`).join('')}</div>
+          <p class="small" style="margin-top:8px">${g.you.vote ? 'Vote cast. You can change it until the vote closes.' : 'Tap a name. You can change it until the vote closes.'}</p></div>`;
+      }
+      app.innerHTML = `<div class="stack">
+        <div class="panel"><div class="hdr"><div><div class="task-num">Final vote</div><div class="task-name">Name the Mole</div></div></div>
+          <div class="pots"><div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div></div>
+        </div>
+        <div class="panel shared"><h3>Shared screen</h3>
+          <p><b>${voted.size} of ${g.players.length}</b> have voted. More than half on one name decides the game. No majority and the bigger pot wins.</p>
+          <div style="margin-top:8px">${list}</div>
+          ${isHost(g) ? `<button class="small" style="margin-top:10px" onclick="doAction('closeVote')">Close the vote now</button>` : ''}
+        </div>
+        ${mine}
+      </div>`;
+    }
+
+    // ----- Game over -----
+    function renderGameOver(app, g) {
+      const o = g.outcome, moleP = g.players.find(p => p.id === g.mole);
+      const tally = g.players.map(p => ({ name: p.name, n: (o.tally && o.tally[p.id]) || 0 })).filter(x => x.n).sort((a, b) => b.n - a.n);
+      const teamWon = o.winner === 'team';
+      app.innerHTML = `<div class="stack">
+        <div class="result-banner ${teamWon ? 'win' : 'lose'}">
+          <div class="big">${teamWon ? 'THE TEAM WINS' : 'THE MOLE WINS'}</div>
+          <div>${esc(o.reason)}</div>
+          <div style="margin-top:12px;font-size:1.1em">The Mole was <b class="gold" style="font-size:1.4em">${esc(moleP ? moleP.name : '?')}</b></div>
+        </div>
+        <div class="panel">
+          <div class="pots"><div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div></div>
+        </div>
+        <div class="panel"><h3>The vote</h3>${tally.length ? tally.map(x => `<div class="row"><span class="grow">${esc(x.name)}</span><b>${x.n}</b></div>`).join('') : '<p class="muted">No votes were cast.</p>'}</div>
+        <div class="panel"><h3>Task recap</h3>
+          <table class="recap"><tr><th>Task</th><th>Result</th><th>Time</th><th style="color:var(--team)">Team</th><th style="color:var(--mole)">Mole</th></tr>
+          ${g.history.map(h => `<tr><td>${esc(h.title)}</td><td>${h.solved ? 'Solved' : 'Failed'}</td><td>${fmt(h.seconds)}</td><td>+${h.teamPts}</td><td>+${h.molePts}</td></tr>`).join('')}</table>
+        </div>
+        ${TV ? '' : `<button class="primary" onclick="exitGame()">Play again</button>`}
+      </div>`;
+    }
+
+    // ===== Boot =====
+    state.session = loadSession();
+    if (TV && qs.get('tv') && qs.get('tv').length === 6 && !state.session) { state.session = { code: qs.get('tv').toUpperCase(), playerId: 'tv' }; saveSession(state.session); }
+    render();
+    if (state.session) startPolling();
+  </script>
+</body>
+</html>
