@@ -241,5 +241,88 @@ check(finalTv.mole === mole && finalTv.outcome && finalTv.votes, 'game over reve
   check(g4.outcome.winner === 'team' && /pot/.test(g4.outcome.reason), 'no majority: bigger pot (team) wins');
 }
 
+
+// ============ Bot game: one human host, four bots, a bot is the Mole ============
+console.log('\n== Bot play-through ==');
+{
+  const realNow = Date.now; let skew = 0;
+  Date.now = () => realNow() + skew;           // bots act on the server clock, so we move it
+  const h = { id: lib.newPlayerId(), token: lib.newToken(), name: 'Jeff', joined: Date.now() };
+  const gb = lib.newGame(h);
+  for (let i = 0; i < 4; i++) lib.addBot(gb);
+  check(gb.players.length === 5 && gb.players.filter(p => p.bot).length === 4, 'four bots added: ' + gb.players.filter(p => p.bot).map(p => p.name).join(', '));
+  lib.removeBot(gb); lib.addBot(gb);
+  check(gb.players.length === 5 && new Set(gb.players.map(p => p.name)).size === 5, 'remove then add keeps five distinct names');
+  lib.startGame(gb, 'bot');
+  const moleP = gb.players.find(p => p.id === gb.mole);
+  check(moleP && moleP.bot, 'moleMode "bot" makes a bot the Mole (' + moleP.name + ')');
+  check(lib.redactState(gb, h.id).players.every(p => typeof p.bot === 'boolean'), 'players carry a bot flag in views');
+  lib.beginTasks(gb);
+  const tick = (ms) => { skew += ms; return lib.tickGame(gb); };
+
+  // Carol: bots submit all their notes within ~50 s and say so.
+  lib.beginTask(gb);
+  const myNotes = gb.task.perPlayer[h.id].notes.length;
+  tick(1000);
+  check(gb.task.pub.submittedCount === 0, 'nothing submitted in the first second');
+  tick(55 * 1000);
+  check(gb.task.pub.submittedCount === gb.task.pub.total - myNotes, `bots submitted every note but the host's (${gb.task.pub.submittedCount} of ${gb.task.pub.total})`);
+  check((gb.chat || []).length === 4, 'each bot said its notes are in');
+  for (const n of gb.task.perPlayer[h.id].notes) lib.submitNote(gb, h.id, n.pos, n.midi);
+  const hv = lib.redactState(gb, h.id);
+  check(!/botQueue|"lied"|botActAt/.test(JSON.stringify(hv)), 'bot plans never reach a client view');
+  check(lib.submitAnswer(gb, { answer: gb.task.secret.title }).solved, 'host names the carol');
+
+  // Reindeer: bots read their facts aloud; the mole bot may lie.
+  lib.nextTask(gb); lib.beginTask(gb);
+  const before = gb.chat.length;
+  tick(120 * 1000);
+  const botClues = gb.players.filter(p => p.bot).reduce((n, p) => n + gb.task.perPlayer[p.id].clues.length, 0);
+  check(gb.chat.length - before === botClues, `bots read out all ${botClues} of their facts in two minutes`);
+  const said = gb.chat.slice(before).map(c => c.text);
+  const moleClues = gb.task.perPlayer[gb.mole].clues;
+  const liesSaid = moleClues.filter(c => !said.some(s => s.endsWith(c.text))).length;
+  check(liesSaid <= moleClues.length, `mole bot replaced ${liesSaid} of ${moleClues.length} facts with false ones`);
+  check(lib.submitAnswer(gb, { order: gb.task.secret.order }).solved, 'host solves the lineup');
+
+  // Suspect: same shape.
+  lib.nextTask(gb); lib.beginTask(gb);
+  const b2 = gb.chat.length; tick(90 * 1000);
+  check(gb.chat.length > b2, 'bots read out feature clues');
+  check(lib.submitAnswer(gb, { suspect: gb.task.secret.culprit }).solved, 'host picks the culprit');
+
+  // Telephone: bots take their turns; the host takes theirs.
+  lib.nextTask(gb); lib.beginTask(gb);
+  let guard = 0;
+  while (!gb.task.pub.guessing && gb.task.status === 'active' && guard++ < 40) {
+    const cur = gb.task.secret.order[gb.task.pub.stepIdx];
+    if (cur === h.id) {
+      const inp = lib.redactState(gb, h.id).you.task.input;
+      check(inp && (inp.kind === 'text' || inp.content.startsWith('data:image/')), `host's turn: handed a ${inp.kind}`);
+      if (gb.task.pub.stepKind === 'draw') lib.telephoneSubmit(gb, h.id, { image: 'data:image/png;base64,iVBORw0KGgo=' });
+      else lib.telephoneSubmit(gb, h.id, { text: 'a host description' });
+    } else {
+      tick(5000);
+    }
+  }
+  check(gb.task.pub.guessing, `telephone chain finished in ${guard} ticks, none skipped: ${gb.task.secret.chain.every(s => !s.skipped)}`);
+  const botDraw = gb.task.secret.chain.find(s => s.kind === 'draw' && s.content.startsWith('data:image/svg+xml'));
+  check(!!botDraw, 'a bot drew an SVG doodle');
+  const svg = Buffer.from(botDraw.content.split(',')[1], 'base64').toString('utf8');
+  check(/<text /.test(svg) && /<path /.test(svg), 'the doodle has strokes and words');
+  check(lib.submitAnswer(gb, { choice: gb.task.pub.options.indexOf(gb.task.secret.prompt) }).solved, 'host picks the original scene');
+
+  // Vote: bots vote within 40 s and say who they picked; the host's vote closes it.
+  lib.nextTask(gb);
+  check(gb.state.phase === 'accuse' && gb.botVotes.length === 4, 'vote opens with four bot votes planned');
+  tick(45 * 1000);
+  check(Object.keys(gb.votes).length === 4, 'all four bots voted');
+  check(gb.votes[gb.mole] !== gb.mole && gb.players.find(p => p.id === gb.votes[gb.mole]), 'the mole bot voted for someone else');
+  lib.castVote(gb, h.id, gb.mole);
+  check(gb.state.phase === 'gameOver' && gb.outcome, `game over: ${gb.outcome.winner} wins (${gb.outcome.reason})`);
+  check(!/botQueue|botVotes|botActAt/.test(JSON.stringify(lib.redactState(gb, null))), 'tv view has no bot internals');
+  Date.now = realNow;
+}
+
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures ? 1 : 0);

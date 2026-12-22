@@ -8,6 +8,7 @@ import {
   TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, FART, REINDEER,
   TELEPHONE_PROMPTS, TELEPHONE_DRAW_SECONDS, TELEPHONE_TEXT_SECONDS, SUSPECT_ATTRS
 } from './_content.js';
+import { BOT_NAMES, planTaskBots, planBotVotes, runBots } from './_bots.js';
 
 // ============ Storage ============
 // MOLE_MEMORY_STORE=1 swaps Supabase for an in-process Map (local dev and tests only).
@@ -38,6 +39,13 @@ export async function getGame(code) {
     .maybeSingle();
   if (error) throw error;
   return data ? data.state : null;
+}
+
+// Cheapest possible touch of the database (daily keepalive cron): one row, one column.
+export async function touchDatabase() {
+  if (useMemory()) return;
+  const { error } = await getSupabase().from('games').select('code').limit(1);
+  if (error) throw error;
 }
 
 export async function saveGame(game) {
@@ -74,15 +82,24 @@ export function shuffle(arr) {
   }
   return a;
 }
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export function playerById(game, id) { return game.players.find(p => p.id === id); }
 export function isMole(game, id) { return game.mole === id; }
 
-function pushLog(game, msg) {
+export function pushLog(game, msg) {
   game.log = game.log || [];
   game.log.push({ ts: Date.now(), msg });
   if (game.log.length > 60) game.log = game.log.slice(-60);
+}
+
+// Table talk: what a player (so far only bots) says out loud to the room.
+export function say(game, playerId, text) {
+  const p = playerById(game, playerId);
+  if (!p) return;
+  game.chat = game.chat || [];
+  game.chat.push({ ts: Date.now(), name: p.name, text: String(text).substring(0, 200) });
+  if (game.chat.length > 40) game.chat = game.chat.slice(-40);
 }
 
 function normalize(s) {
@@ -161,10 +178,36 @@ export function addPlayer(game, name) {
   return player;
 }
 
-export function startGame(game) {
+// Bots fill seats so one person can test the whole game. They play on the
+// server (see _bots.js): they submit notes, read their clues aloud in the
+// table talk feed, draw and describe in Telephone, and vote. A bot can be the Mole.
+export function addBot(game) {
+  if (game.status !== 'lobby') throw new Error('Game already started');
+  if (game.players.length >= MAX_PLAYERS) throw new Error('Game is full');
+  const used = new Set(game.players.map(p => p.name));
+  const name = BOT_NAMES.find(n => !used.has(n)) || ('Bot ' + (game.players.length + 1));
+  const bot = { id: newPlayerId(), token: newToken(), name, joined: Date.now(), bot: true };
+  game.players.push(bot);
+  return { ok: true, botId: bot.id };
+}
+
+export function removeBot(game) {
+  if (game.status !== 'lobby') throw new Error('Game already started');
+  const idx = game.players.map(p => !!p.bot).lastIndexOf(true);
+  if (idx < 0) throw new Error('No bots to remove');
+  game.players.splice(idx, 1);
+  return { ok: true };
+}
+
+// moleMode (host's choice in the lobby, only offered when bots are present):
+// 'random' (default), 'host' (the host is the Mole), 'bot' (a bot is the Mole).
+export function startGame(game, moleMode) {
   if (game.status !== 'lobby') throw new Error('Already started');
   if (game.players.length < MIN_PLAYERS) throw new Error(`Need at least ${MIN_PLAYERS} players`);
-  game.mole = pick(game.players).id;
+  let pool = game.players;
+  if (moleMode === 'host') pool = game.players.filter(p => p.id === game.host);
+  else if (moleMode === 'bot' && game.players.some(p => p.bot)) pool = game.players.filter(p => p.bot);
+  game.mole = pick(pool).id;
   game.status = 'playing';
   game.state = { phase: 'role' };
   pushLog(game, `Game started with ${game.players.length} players. Someone is the Mole.`);
@@ -213,6 +256,7 @@ export function beginTask(game) {
     t.pub.stepDeadline = t.startedAt + stepSeconds(t.pub.stepKind) * 1000;
   }
   pushLog(game, `${t.title} begun. ${Math.round(t.duration / 60)} minutes on the clock.`);
+  planTaskBots(game);
   return game;
 }
 
@@ -243,12 +287,20 @@ export function nextTask(game) {
     game.state = { phase: 'accuse' };
     game.votes = {};
     pushLog(game, 'All tasks done. Who is the Mole?');
+    planBotVotes(game);
   }
   return game;
 }
 
-// Called on every state read: expire clocks, advance stuck telephone steps.
+// Called on every state read and before every action: expire clocks, advance
+// stuck telephone steps, then let any bots make the moves that are due.
 export function tickGame(game) {
+  let changed = tickClocks(game);
+  if (runBots(game)) changed = true;
+  return changed;
+}
+
+function tickClocks(game) {
   if (game.status !== 'playing' || game.state.phase !== 'task') return false;
   const t = game.task;
   if (!t || t.status !== 'active') return false;
@@ -628,7 +680,7 @@ export function telephoneSkip(game) {
   return { ok: true };
 }
 
-function telephoneAdvance(game, step) {
+export function telephoneAdvance(game, step) {
   const t = game.task;
   const pid = t.secret.order[t.pub.stepIdx];
   t.secret.chain.push(step);
@@ -647,7 +699,7 @@ function telephoneAdvance(game, step) {
   }
 }
 
-function telephoneInputFor(t) {
+export function telephoneInputFor(t) {
   // What the current player should look at: the prompt for step 0, else the previous step's content.
   if (t.pub.stepIdx === 0) return { kind: 'text', content: t.secret.prompt };
   const prev = [...t.secret.chain].reverse().find(s => s.content != null);
@@ -655,7 +707,7 @@ function telephoneInputFor(t) {
 }
 
 // ============ Answers (host) ============
-function requireActive(game, type) {
+export function requireActive(game, type) {
   const t = game.task;
   if (!t || game.state.phase !== 'task') throw new Error('No task running');
   if (t.type !== type) throw new Error('Wrong task');
@@ -778,7 +830,7 @@ export function redactState(game, viewerId) {
     code: game.code,
     host: game.host,
     status: game.status,
-    players: game.players.map(p => ({ id: p.id, name: p.name })),
+    players: game.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot })),
     pots: game.pots,
     taskIdx: game.taskIdx,
     taskCount: game.taskPlan.length,
@@ -791,6 +843,7 @@ export function redactState(game, viewerId) {
     mole: over ? game.mole : null,
     outcome: over ? game.outcome : null,
     log: (game.log || []).slice(-12),
+    chat: (game.chat || []).slice(-30),
     you,
     serverNow: Date.now(),
     updatedAt: game.updatedAt

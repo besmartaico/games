@@ -1,9 +1,12 @@
 {
   "crons": [
     {
-      "path": "/api/keepalive",
+      "path": "/api/mole/keepalive",
       "schedule": "0 9 * * *"
     }
+  ],
+  "rewrites": [
+    { "source": "/api/keepalive", "destination": "/api/mole/keepalive" }
   ],
   "redirects": [
     {

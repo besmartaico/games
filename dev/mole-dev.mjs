@@ -1,6 +1,5 @@
 // Local dev server for The Christmas Mole.
-// Serves the repo's static files and routes /api/mole/* to the Vercel function
-// handlers, with game state kept in memory instead of Supabase.
+// Serves the repo's static files and routes /api/mole/* to the Vercel function, with game state kept in memory instead of Supabase.
 //
 //   node dev/mole-dev.mjs [port]     (default http://localhost:3014/games/mole/)
 //
@@ -21,10 +20,7 @@ const MIME = {
   '.ico': 'image/x-icon', '.md': 'text/plain; charset=utf-8'
 };
 
-const handlers = {};
-for (const name of ['create', 'join', 'state', 'action']) {
-  handlers[name] = (await import(pathToFileURL(path.join(ROOT, 'api', 'mole', name + '.js')).href)).default;
-}
+const moleFn = (await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '[op].js')).href)).default;
 
 function makeRes(res) {
   let status = 200;
@@ -54,14 +50,12 @@ function readBody(req) {
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  const m = url.pathname.match(/^\/api\/mole\/([a-z]+)$/);
+  const m = url.pathname.match(/^\/api\/mole\/([a-z]+)$/) || (url.pathname === '/api/keepalive' ? [null, 'keepalive'] : null);
   if (m) {
-    const h = handlers[m[1]];
-    if (!h) { res.statusCode = 404; return res.end('no such function'); }
     const body = req.method === 'POST' ? await readBody(req) : undefined;
-    const query = Object.fromEntries(url.searchParams.entries());
+    const query = Object.assign(Object.fromEntries(url.searchParams.entries()), { op: m[1] });
     try {
-      await h({ method: req.method, body, query, headers: req.headers }, makeRes(res));
+      await moleFn({ method: req.method, body, query, headers: req.headers }, makeRes(res));
     } catch (e) {
       res.statusCode = 500; res.end(JSON.stringify({ error: e.message }));
     }
