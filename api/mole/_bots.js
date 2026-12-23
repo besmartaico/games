@@ -13,9 +13,8 @@
 // A Mole bot sabotages: wrong notes (sometimes the fart), false facts, decoy
 // descriptions, and a vote for an innocent.
 import {
-  pick, say, submitNote, castVote, telephoneAdvance, telephoneInputFor, playerById
+  pick, say, submitNote, markRead, castVote, telephoneAdvance, telephoneInputFor, playerById
 } from './_lib.js';
-import { FART } from './_content.js';
 
 export const BOT_NAMES = ['Elfie', 'Nutmeg', 'Tinsel', 'Frosty', 'Jingle', 'Cocoa', 'Holly', 'Figgy', 'Sprout', 'Ginger', 'Blitz'];
 
@@ -40,26 +39,25 @@ export function planTaskBots(game) {
     const mole = b.id === game.mole;
     const mine = t.perPlayer[b.id] || {};
     if (t.type === 'carol') {
-      let last = start;
+      // Bots submit all their notes at once, somewhere in the first 40 s. A Mole bot
+      // sabotages each note with a 35% chance (one in four of those is the fart).
+      const choices = {};
       (mine.notes || []).forEach(n => {
-        let midi = n.midi;
-        if (mole && n.options && chance(0.3)) {
-          const r = Math.random();
-          midi = r < 0.5 ? n.options[1].midi : r < 0.75 ? n.options[2].midi : r < 0.9 ? n.options[3].midi : FART;
-        }
-        const at = start + rnd(4000, 45000);
-        last = Math.max(last, at);
-        q.push({ at, bot: b.id, kind: 'note', pos: n.pos, midi });
+        choices[n.n] = (mole && chance(0.35)) ? (chance(0.25) ? 'fart' : 'off') : 'true';
       });
-      q.push({ at: last + rnd(2000, 6000), bot: b.id, kind: 'say', text: pick(NOTE_DONE) });
+      const at = start + rnd(5000, 40000);
+      q.push({ at, bot: b.id, kind: 'notes', choices });
+      q.push({ at: at + rnd(1500, 5000), bot: b.id, kind: 'say', text: pick(NOTE_DONE) });
     } else if (t.type === 'reindeer' || t.type === 'suspect') {
       (mine.clues || []).forEach((c, i) => {
-        let text = c.text;
-        if (mole && c.options && chance(0.4)) {
-          const lies = c.options.filter(o => !o.isTrue);
-          if (lies.length) text = pick(lies).text;
+        let text = c.text, optIdx = null;
+        if (c.options) {
+          const lie = mole && chance(0.4);
+          const pool = c.options.map((o, k) => ({ o, k })).filter(x => x.o.isTrue !== lie);
+          const chosen = pool.length ? pick(pool) : { o: c.options[0], k: 0 };
+          text = chosen.o.text; optIdx = chosen.k;
         }
-        q.push({ at: start + 5000 + bi * 2500 + i * 9000 + rnd(0, 5000), bot: b.id, kind: 'say', text: pick(CLUE_LEAD) + text });
+        q.push({ at: start + 5000 + bi * 2500 + i * 9000 + rnd(0, 5000), bot: b.id, kind: 'say', text: pick(CLUE_LEAD) + text, clueIdx: i, optIdx });
       });
     }
   });
@@ -94,8 +92,11 @@ export function runBots(game) {
       if (item.done || item.at > now) continue;
       item.done = true; changed = true;
       try {
-        if (item.kind === 'note') submitNote(game, item.bot, item.pos, item.midi);
-        else if (item.kind === 'say') say(game, item.bot, item.text);
+        if (item.kind === 'notes') { for (const [n, choice] of Object.entries(item.choices)) submitNote(game, item.bot, Number(n), choice); }
+        else if (item.kind === 'say') {
+          say(game, item.bot, item.text);
+          if (item.optIdx != null) markRead(game, item.bot, item.clueIdx, item.optIdx);
+        }
       } catch (e) { /* the task may have ended under us; nothing to do */ }
     }
     if (t.type === 'telephone' && !t.pub.guessing) {
@@ -137,10 +138,13 @@ function botTelephoneTurn(game, botId) {
   // What the bot "understands" the scene to be: the text it was handed, else the latest words in the chain.
   let words = input.kind === 'text' ? input.content : (lastText ? lastText.content : t.secret.prompt);
   const decoys = t.pub.options.filter(o => o !== t.secret.prompt);
-  if (mole && chance(0.7)) words = pick(decoys);
+  let usedDecoy = false;
+  if (t.pub.stepKind === 'text' && mole && chance(0.7) && t.secret.decoys && t.secret.decoys.stepIdx === t.pub.stepIdx) {
+    words = pick(t.secret.decoys.list); usedDecoy = true;   // the ready-made decoy, initial and all
+  } else if (mole && chance(0.7)) words = pick(decoys);
   else if (!mole && chance(0.35)) words = mutate(words, decoys);
-  if (t.pub.stepKind === 'draw') telephoneAdvance(game, { kind: 'draw', content: svgDoodle(words) });
-  else telephoneAdvance(game, { kind: 'text', content: words.substring(0, 140) });
+  if (t.pub.stepKind === 'draw') telephoneAdvance(game, { kind: 'draw', content: svgDoodle(words), byMole: mole });
+  else telephoneAdvance(game, { kind: 'text', content: words.substring(0, 140), byMole: mole, decoy: usedDecoy });
 }
 
 function mutate(text, decoys) {

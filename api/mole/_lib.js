@@ -5,8 +5,8 @@
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
-  TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, FART, REINDEER,
-  TELEPHONE_PROMPTS, TELEPHONE_DRAW_SECONDS, TELEPHONE_TEXT_SECONDS, SUSPECT_ATTRS
+  TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, MAX_CAROL_PLAYS, FART, REINDEER,
+  TELEPHONE_PROMPTS, TELEPHONE_DRAW_SECONDS, TELEPHONE_TEXT_SECONDS, SUSPECT_ATTRS, ADJECTIVES
 } from './_content.js';
 import { BOT_NAMES, planTaskBots, planBotVotes, runBots } from './_bots.js';
 
@@ -208,6 +208,8 @@ export function startGame(game, moleMode) {
   if (moleMode === 'host') pool = game.players.filter(p => p.id === game.host);
   else if (moleMode === 'bot' && game.players.some(p => p.bot)) pool = game.players.filter(p => p.bot);
   game.mole = pick(pool).id;
+  game.players.forEach((p, i) => { p.seat = i + 1; }); // join order; shown next to every name
+  game.tells = [];
   game.status = 'playing';
   game.state = { phase: 'role' };
   pushLog(game, `Game started with ${game.players.length} players. Someone is the Mole.`);
@@ -254,6 +256,7 @@ export function beginTask(game) {
   t.startedAt = Date.now();
   if (t.type === 'telephone') {
     t.pub.stepDeadline = t.startedAt + stepSeconds(t.pub.stepKind) * 1000;
+    ensureDecoys(game);
   }
   pushLog(game, `${t.title} begun. ${Math.round(t.duration / 60)} minutes on the clock.`);
   planTaskBots(game);
@@ -270,6 +273,7 @@ function finishTask(game, solved, solution) {
   game.pots.mole += molePts;
   t.status = 'result';
   t.result = { solved, seconds: Math.round(seconds), teamPts, molePts, solution };
+  recordTell(game, t);
   game.history.push({ idx: game.taskIdx, type: t.type, title: t.title, solved, seconds: Math.round(seconds), teamPts, molePts });
   pushLog(game, solved
     ? `${t.title} solved in ${Math.round(seconds)}s. Team +${teamPts}, Mole +${molePts}.`
@@ -317,7 +321,15 @@ function tickClocks(game) {
 }
 
 function solutionFor(t) {
-  if (t.type === 'carol') return { title: t.secret.title, melody: t.secret.notes.map(n => n[0]) };
+  if (t.type === 'carol') {
+    const tiles = t.secret.tiles || {};
+    return {
+      title: t.secret.title,
+      melody: t.secret.notes.map(n => n[0]),
+      submitted: (t.board && t.board.slots || []).map(l => (l && tiles[l]) ? tiles[l].midi : null),
+      tampered: t.secret.sabotaged.length
+    };
+  }
   if (t.type === 'reindeer') return { order: t.secret.order };
   if (t.type === 'suspect') return { culprit: t.secret.culprit };
   if (t.type === 'telephone') return { prompt: t.secret.prompt, chain: t.secret.chain };
@@ -325,53 +337,172 @@ function solutionFor(t) {
 }
 
 // ============ Task: Name That Carol ============
+// Nobody at the table has headphones, so nobody can hear their own notes. The
+// puzzle is the clue list: every note comes with a clue to where it goes, the
+// clues only appear once every note is in, and the melody can only be heard
+// from the shared screen, a few times. A sabotaged note carries a wrong pitch
+// AND a clue that claims another tile's slot.
+const MOLE_NOTE_OPTIONS = [
+  { id: 'true', label: 'True note' },
+  { id: 'off', label: 'Wrong note' },
+  { id: 'fart', label: 'Fart' }
+];
+
 function buildCarol(game, task) {
   const carol = pick(CAROLS);
-  const notes = carol.notes.slice(0, MAX_CAROL_NOTES);
+  const n = game.players.length;
+  let notes = carol.notes;
+  if (carol.repeats && notes.length < NOTES_PER_PLAYER * n) notes = notes.concat(notes);
+  notes = notes.slice(0, Math.min(MAX_CAROL_NOTES, Math.max(NOTES_PER_PLAYER * n, 12)));
+  const N = notes.length;
   const order = shuffle(game.players.map(p => p.id));
-  task.secret = { title: carol.title, aliases: carol.aliases, notes };
+  const positions = shuffle([...Array(N).keys()]);
+  const dealt = {}; game.players.forEach(p => { dealt[p.id] = []; });
+  positions.forEach((pos, i) => dealt[order[i % n]].push(pos));
+
+  task.secret = { title: carol.title, aliases: carol.aliases, notes, deal: {}, tiles: null, trueSlots: null, sabotaged: [] };
   task.pub = {
-    total: notes.length,
-    beats: notes.map(n => n[1]),
-    melody: notes.map(() => null),
-    submittedCount: 0
+    total: N,
+    beats: notes.map(x => x[1]),
+    submittedCount: 0,
+    cluesOpen: false,
+    tray: [],
+    clues: [],
+    playsLeft: MAX_CAROL_PLAYS,
+    lastPlay: null
   };
-  game.players.forEach(p => { task.perPlayer[p.id] = { notes: [] }; });
-  notes.forEach((n, pos) => {
-    const pid = order[pos % order.length];
-    const note = { pos, midi: n[0], beats: n[1], submitted: false };
-    if (pid === game.mole) note.options = moleNoteOptions(n[0]);
-    task.perPlayer[pid].notes.push(note);
+  task.board = { slots: new Array(N).fill(null) };
+  game.players.forEach(p => {
+    const mine = dealt[p.id].sort((a, b) => a - b);
+    task.secret.deal[p.id] = mine.map((pos, i) => ({ n: i + 1, pos, midi: notes[pos][0], beats: notes[pos][1], choice: null }));
+    task.perPlayer[p.id] = {
+      notes: mine.map((pos, i) => ({ n: i + 1, beats: notes[pos][1], submitted: false })),
+      options: p.id === game.mole ? MOLE_NOTE_OPTIONS : null
+    };
   });
 }
 
-function moleNoteOptions(midi) {
-  const sign = Math.random() < 0.5 ? 1 : -1;
-  return [
-    { midi, label: 'True note' },
-    { midi: midi + sign, label: 'Slightly off' },
-    { midi: midi - sign * 3, label: 'Off' },
-    { midi: midi + 7, label: 'Way off' },
-    { midi: FART, label: 'Fart' }
-  ];
+function offPitch(midi) {
+  const d = pick([3, 4, 5]) * (Math.random() < 0.5 ? 1 : -1);
+  return midi + d;
 }
 
-export function submitNote(game, playerId, pos, midi) {
+export function submitNote(game, playerId, n, choice) {
   const t = requireActive(game, 'carol');
-  const mine = t.perPlayer[playerId];
-  const note = mine && mine.notes.find(n => n.pos === pos);
-  if (!note) throw new Error('That note is not yours');
-  if (note.submitted) throw new Error('Already submitted');
-  let value = note.midi;
-  if (isMole(game, playerId)) {
-    const m = Number(midi);
-    if (!note.options.some(o => o.midi === m)) throw new Error('Not an allowed note');
-    value = m;
-  }
-  note.submitted = true;
-  t.pub.melody[pos] = value;
+  const sec = t.secret.deal[playerId];
+  const s = sec && sec.find(x => x.n === Number(n));
+  if (!s) throw new Error('That note is not yours');
+  if (s.choice) throw new Error('Already submitted');
+  let c = 'true';
+  if (isMole(game, playerId) && (choice === 'off' || choice === 'fart')) c = choice;
+  s.choice = c;
+  t.perPlayer[playerId].notes.find(x => x.n === s.n).submitted = true;
   t.pub.submittedCount += 1;
+  if (t.pub.submittedCount >= t.pub.total) openClues(game, t);
   return { ok: true };
+}
+
+// One tap submits all of a player's notes. choices: { "1": "true"|"off"|"fart", ... } (Mole only; ignored for others)
+export function submitNotes(game, playerId, choices) {
+  const t = requireActive(game, 'carol');
+  const sec = t.secret.deal[playerId] || [];
+  for (const s of sec) if (!s.choice) submitNote(game, playerId, s.n, choices && choices[s.n]);
+  return { ok: true };
+}
+
+function nameLetters(name) {
+  const out = [];
+  for (const ch of (name || '').toUpperCase()) if (/[A-Z]/.test(ch) && !out.includes(ch)) out.push(ch);
+  return out.slice(0, 3);
+}
+
+function openClues(game, t) {
+  const N = t.pub.total;
+  const moleP = playerById(game, game.mole);
+  const letters = nameLetters(moleP ? moleP.name : '');
+  const free = shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(l => !letters.includes(l)));
+  const tiles = {};
+  const trueSlots = new Array(N).fill(null);
+  let k = 0;
+  for (const p of game.players) {
+    for (const s of t.secret.deal[p.id]) {
+      const sab = s.choice !== 'true';
+      // Tell: sabotaged tiles are labelled with the letters of the Mole's name, in order.
+      const label = (p.id === game.mole && sab && k < letters.length) ? letters[k++] : free.pop();
+      const midi = s.choice === 'fart' ? FART : s.choice === 'off' ? offPitch(s.midi) : s.midi;
+      tiles[label] = { slot: s.pos, midi, beats: s.beats, pid: p.id, sab };
+      trueSlots[s.pos] = label;
+      if (sab) t.secret.sabotaged.push(label);
+    }
+  }
+  t.secret.tiles = tiles;
+  t.secret.trueSlots = trueSlots;
+  const clues = carolClues(trueSlots);
+  for (const label of t.secret.sabotaged) clues[label] = falseCarolClue(label, trueSlots);
+  t.secret.clues = clues;
+  t.pub.tray = shuffle(Object.keys(tiles)).map(l => ({ label: l, beats: tiles[l].beats }));
+  t.pub.clues = shuffle(Object.values(clues));
+  t.pub.cluesOpen = true;
+  pushLog(game, 'Every note is in. The clues are open.');
+}
+
+function slotWord(i) { return `slot ${i + 1}`; }
+function offsetText(l, ref, d) {
+  if (d === 1) return `Tile ${l} comes right after tile ${ref}.`;
+  if (d === -1) return `Tile ${l} comes right before tile ${ref}.`;
+  if (d > 1) return `Tile ${l} is ${d} slots after tile ${ref}.`;
+  return `Tile ${l} is ${-d} slots before tile ${ref}.`;
+}
+
+// One clue per tile. A few anchors name a slot outright; every other tile is
+// placed relative to a tile that can already be placed, so the honest set
+// always resolves, one link at a time.
+function carolClues(trueSlots) {
+  const N = trueSlots.length;
+  const slotOf = {}; trueSlots.forEach((l, i) => { slotOf[l] = i; });
+  const first = trueSlots[0], last = trueSlots[N - 1];
+  const middle = shuffle(trueSlots.slice(1, N - 1));
+  const anchors = [first, last, ...middle.slice(0, Math.max(1, Math.round(N / 6)))];
+  const clues = {};
+  const resolved = [];
+  for (const a of anchors) {
+    clues[a] = a === first ? `Tile ${a} is the very first note.` : a === last ? `Tile ${a} is the last note.` : `Tile ${a} is in ${slotWord(slotOf[a])}.`;
+    resolved.push(a);
+  }
+  for (const l of shuffle(trueSlots.filter(x => !anchors.includes(x)))) {
+    const s = slotOf[l];
+    const near = resolved.filter(r => Math.abs(slotOf[r] - s) <= 3);
+    const ref = pick(near.length ? near : resolved);
+    clues[l] = offsetText(l, ref, s - slotOf[ref]);
+    resolved.push(l);
+  }
+  return clues;
+}
+
+// Same shape as a true clue, but it sends the tile to a slot that belongs to someone else.
+function falseCarolClue(label, trueSlots) {
+  const N = trueSlots.length;
+  const slotOf = {}; trueSlots.forEach((l, i) => { slotOf[l] = i; });
+  for (let i = 0; i < 100; i++) {
+    const ref = pick(trueSlots.filter(x => x !== label));
+    const d = pick([-3, -2, -1, 1, 2, 3]);
+    const target = slotOf[ref] + d;
+    if (target < 0 || target >= N || target === slotOf[label]) continue;
+    return offsetText(label, ref, d);
+  }
+  return `Tile ${label} is in ${slotWord((slotOf[label] + 2) % N)}.`;
+}
+
+// Host plays what is on the board from the shared screen. Limited plays.
+export function playBoard(game) {
+  const t = requireActive(game, 'carol');
+  if (!t.pub.cluesOpen) throw new Error('Wait until every note is in');
+  if (t.pub.playsLeft <= 0) throw new Error('No plays left');
+  t.pub.playsLeft -= 1;
+  const melody = (t.board.slots || []).map(l => (l && t.secret.tiles[l]) ? t.secret.tiles[l].midi : null);
+  t.pub.lastPlay = { id: Date.now(), melody, playsLeft: t.pub.playsLeft };
+  pushLog(game, `Melody played. ${t.pub.playsLeft} plays left.`);
+  return { ok: true, playsLeft: t.pub.playsLeft };
 }
 
 // ============ Task: Reindeer Lineup ============
@@ -509,11 +640,17 @@ export function generateReindeerPuzzle(playerCount) {
   return { order, pos, clues: shuffle(chosen) };
 }
 
-function falseClueLike(trueClue, pos, taken) {
-  // Same sentence shape as the true clue, but false.
-  for (let i = 0; i < 60; i++) {
-    const type = i < 40 ? trueClue.t : pick(CLUE_TYPES);
-    const c = randomClue(type);
+function falseClueLike(trueClue, pos, taken, seat) {
+  // False, and every false fact carries the Mole's seat number (the round's tell):
+  // "X is in position <seat>" or "Exactly <seat> reindeer stand between X and Y".
+  for (let i = 0; i < 80; i++) {
+    let c;
+    if (seat >= 1 && seat <= 3 && (trueClue.t === 'between' || i % 3 === 2)) {
+      const a = pick(REINDEER); let b = pick(REINDEER); while (b === a) b = pick(REINDEER);
+      c = { t: 'between', a, b, k: seat };
+    } else {
+      c = { t: 'slot', a: pick(REINDEER), k: ((seat - 1) % 9) + 1 };
+    }
     if (evalClue(c, pos)) continue;
     const key = clueKey(c);
     if (taken.has(key)) continue;
@@ -531,16 +668,18 @@ function buildReindeer(game, task) {
   const order = shuffle(game.players.map(p => p.id));
   game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
   const taken = new Set(puzzle.clues.map(clueKey));
+  const seat = (playerById(game, game.mole) || {}).seat || 1;
   puzzle.clues.forEach((c, i) => {
     const pid = order[i % order.length];
     const clue = { text: clueText(c) };
     if (pid === game.mole) {
       const opts = [{ text: clue.text, isTrue: true }];
       for (let k = 0; k < 2; k++) {
-        const f = falseClueLike(c, puzzle.pos, taken);
+        const f = falseClueLike(c, puzzle.pos, taken, seat);
         if (f) opts.push({ text: clueText(f), isTrue: false });
       }
-      clue.options = opts;
+      clue.options = shuffle(opts);
+      clue.read = null; // index of the option the Mole marks as the one they read aloud
     }
     task.perPlayer[pid].clues.push(clue);
   });
@@ -571,9 +710,23 @@ function buildSuspect(game, task) {
     seen.add(k);
     lineup.push(s);
   }
-  const culprit = Math.floor(Math.random() * 6);
+  const seat = (playerById(game, game.mole) || {}).seat || 1;
+  const tellIdx = (seat - 1) % 6;            // the lineup number the Mole's lies will point at
+  const culprit = pick([0, 1, 2, 3, 4, 5].filter(i => i !== tellIdx));
   const c = lineup[culprit];
-  task.secret = { culprit };
+  // The tell suspect differs from the culprit in every feature, so every lie the Mole
+  // can tell about a feature is a feature of that suspect.
+  for (let tries = 0; tries < 200; tries++) {
+    const d = {};
+    for (const attr of SUSPECT_ATTRS) d[attr.key] = pick(attr.values.filter(v => v.id !== c[attr.key])).id;
+    const k = suspectKey(d);
+    if (lineup.some((o, i) => i !== tellIdx && suspectKey(o) === k)) continue;
+    if (lineup.some((o, i) => i !== tellIdx && SUSPECT_ATTRS.filter(a => o[a.key] !== d[a.key]).length < 2)) continue;
+    lineup[tellIdx] = d;
+    break;
+  }
+  const decoy = lineup[tellIdx];
+  task.secret = { culprit, tellIdx };
   task.pub = { lineup };
   task.board = { sketch: {}, revealed: false };
 
@@ -607,8 +760,10 @@ function buildSuspect(game, task) {
     if (pid === game.mole) {
       const opts = [{ text, isTrue: true }];
       if (!cl.negative) {
-        // False positives that match other suspects in the lineup.
-        const others = shuffle([...new Set(lineup.filter(o => o !== c).map(o => o[cl.attr]).filter(id => id !== cl.value))]);
+        // False positives: the first always describes the tell suspect (when it differs from the
+        // culprit on this feature), the rest match other suspects in the lineup.
+        const others = shuffle([...new Set(lineup.filter(o => o !== c && o !== decoy).map(o => o[cl.attr]).filter(id => id !== cl.value))]);
+        if (decoy[cl.attr] !== cl.value) others.unshift(decoy[cl.attr]);
         for (const id of others.slice(0, 2)) opts.push({ text: `The suspect ${valueOf(cl.attr, id).text}.`, isTrue: false });
         if (opts.length < 3) {
           const attr = SUSPECT_ATTRS.find(a => a.key === cl.attr);
@@ -623,10 +778,22 @@ function buildSuspect(game, task) {
         opts.push({ text: `The suspect ${cv.neg}.`, isTrue: false });
         opts.push({ text: `The suspect ${v.text}.`, isTrue: false });
       }
-      clue.options = opts;
+      clue.options = shuffle(opts);
+      clue.read = null;
     }
     task.perPlayer[pid].clues.push(clue);
   });
+}
+
+// The Mole taps the line they actually read aloud, so the finale can show it.
+export function markRead(game, playerId, clueIdx, optIdx) {
+  const t = game.task;
+  if (!t || t.status !== 'active' || (t.type !== 'reindeer' && t.type !== 'suspect')) throw new Error('Nothing to mark');
+  if (!isMole(game, playerId)) throw new Error('Only the Mole marks lines');
+  const clue = (t.perPlayer[playerId].clues || [])[Number(clueIdx)];
+  if (!clue || !clue.options || !clue.options[Number(optIdx)]) throw new Error('No such line');
+  clue.read = Number(optIdx);
+  return { ok: true };
 }
 
 // ============ Task: Telephone ============
@@ -639,7 +806,7 @@ function buildTelephone(game, task) {
   const order = shuffle(game.players.map(p => p.id));
   const n = order.length;
   task.duration = clamp(n * 70 + 120, 240, 900);
-  task.secret = { prompt, order, chain: [] };
+  task.secret = { prompt, order, chain: [], decoys: null };
   task.pub = {
     stepIdx: 0,
     stepsTotal: n,
@@ -652,6 +819,26 @@ function buildTelephone(game, task) {
   game.players.forEach(p => { task.perPlayer[p.id] = { done: false }; });
 }
 
+// When it is the Mole's turn to describe, offer three ready-made wrong descriptions.
+// Each starts with a word that begins with the Mole's initial: the round's tell.
+export function ensureDecoys(game) {
+  const t = game.task;
+  if (!t || t.type !== 'telephone' || t.pub.guessing || t.pub.stepKind !== 'text') return;
+  const cur = t.secret.order[t.pub.stepIdx];
+  if (cur !== game.mole) return;
+  if (t.secret.decoys && t.secret.decoys.stepIdx === t.pub.stepIdx) return;
+  const moleP = playerById(game, game.mole);
+  const initial = ((moleP && moleP.name.toUpperCase().match(/[A-Z]/)) || ['S'])[0];
+  const adjs = shuffle(ADJECTIVES[initial] || ADJECTIVES.S);
+  const scenes = shuffle(t.pub.options.filter(o => o !== t.secret.prompt)).slice(0, 3);
+  const list = scenes.map((sc, i) => {
+    const adj = adjs[i % adjs.length];
+    const body = sc.replace(/^(an?|the|mrs\.|mr\.)\s+/i, m => '').replace(/^./, ch => ch.toLowerCase());
+    return `${adj.charAt(0).toUpperCase() + adj.slice(1)} ${body}`;
+  });
+  t.secret.decoys = { stepIdx: t.pub.stepIdx, list, adjectives: adjs };
+}
+
 export function telephoneSubmit(game, playerId, payload) {
   const t = requireActive(game, 'telephone');
   if (t.pub.guessing) throw new Error('The chain is finished');
@@ -659,6 +846,7 @@ export function telephoneSubmit(game, playerId, payload) {
   if (current !== playerId) throw new Error('It is not your turn');
   const kind = t.pub.stepKind;
   let content = null;
+  let decoy = false;
   if (kind === 'draw') {
     const img = payload && payload.image;
     if (typeof img !== 'string' || !img.startsWith('data:image/png;base64,')) throw new Error('Drawing missing');
@@ -668,8 +856,12 @@ export function telephoneSubmit(game, playerId, payload) {
     const text = (payload && payload.text || '').toString().trim().substring(0, 140);
     if (!text) throw new Error('Write something first');
     content = text;
+    const d = t.secret.decoys;
+    if (isMole(game, playerId) && d && d.stepIdx === t.pub.stepIdx) {
+      decoy = d.list.some(x => text.toLowerCase().startsWith(x.toLowerCase().split(' ')[0]));
+    }
   }
-  telephoneAdvance(game, { kind, content });
+  telephoneAdvance(game, { kind, content, byMole: playerId === game.mole, decoy });
   return { ok: true };
 }
 
@@ -696,6 +888,7 @@ export function telephoneAdvance(game, step) {
   } else {
     t.pub.stepKind = t.pub.stepIdx % 2 === 0 ? 'draw' : 'text';
     t.pub.stepDeadline = Date.now() + stepSeconds(t.pub.stepKind) * 1000;
+    ensureDecoys(game);
   }
 }
 
@@ -704,6 +897,61 @@ export function telephoneInputFor(t) {
   if (t.pub.stepIdx === 0) return { kind: 'text', content: t.secret.prompt };
   const prev = [...t.secret.chain].reverse().find(s => s.content != null);
   return prev ? { kind: prev.kind, content: prev.content } : { kind: 'text', content: t.secret.prompt };
+}
+
+// ============ Tells ============
+// Every sabotage leaves a small trace that points at the Mole. recordTell
+// stores what happened in each round; tellLines turns it into the finale
+// walkthrough once the Mole is revealed.
+function recordTell(game, t) {
+  const mole = playerById(game, game.mole);
+  const seat = mole ? mole.seat : 0;
+  const rec = { type: t.type, title: t.title, strength: 0, detail: {} };
+  if (t.type === 'carol') {
+    rec.strength = t.secret.sabotaged.length;
+    rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : '') };
+  } else if (t.type === 'reindeer' || t.type === 'suspect') {
+    const clues = (t.perPlayer[game.mole] || {}).clues || [];
+    const lies = [], unmarked = [];
+    clues.forEach(c => {
+      if (!c.options) return;
+      if (c.read == null) unmarked.push(c.text);
+      else if (!c.options[c.read].isTrue) lies.push(c.options[c.read].text);
+    });
+    rec.strength = lies.length;
+    rec.detail = { lies, unmarked: unmarked.length, seat, tellIdx: t.type === 'suspect' ? t.secret.tellIdx : null };
+  } else if (t.type === 'telephone') {
+    const mine = t.secret.chain.filter(st => st.byMole);
+    const used = mine.filter(st => st.decoy);
+    rec.strength = used.length;
+    rec.detail = { drew: mine.some(st => st.kind === 'draw'), described: mine.some(st => st.kind === 'text'), decoyText: used.length ? used[0].content : null, initial: ((mole && mole.name.toUpperCase().match(/[A-Z]/)) || ['?'])[0] };
+  }
+  game.tells = game.tells || [];
+  game.tells.push(rec);
+}
+
+function tellLines(game) {
+  const mole = playerById(game, game.mole);
+  if (!mole) return [];
+  const name = mole.name, seat = mole.seat;
+  return (game.tells || []).map(r => {
+    const d = r.detail || {};
+    let what = '', how = '';
+    if (r.type === 'carol') {
+      what = r.strength ? `The Mole sabotaged ${r.strength} note${r.strength > 1 ? 's' : ''}: tile${r.strength > 1 ? 's' : ''} ${d.tiles.join(', ')}.` : 'The Mole left every note alone.';
+      how = r.strength ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.` : 'No sabotage, no letters, no trace.';
+    } else if (r.type === 'reindeer') {
+      what = r.strength ? `The Mole read ${r.strength} false fact${r.strength > 1 ? 's' : ''} aloud: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole told the truth all round.');
+      how = r.strength ? `Every false fact the Mole can choose contains the number ${seat}. ${name} was seat #${seat}.` : 'No lie, no number.';
+    } else if (r.type === 'suspect') {
+      what = r.strength ? `The Mole called out ${r.strength} false feature${r.strength > 1 ? 's' : ''}: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole described the real culprit.');
+      how = r.strength ? `The Mole's false features all describe suspect #${(d.tellIdx || 0) + 1}. ${name} was seat #${seat}.` : 'No lie, no pointer.';
+    } else if (r.type === 'telephone') {
+      what = r.strength ? `The Mole planted the description "${d.decoyText}".` : d.described ? 'The Mole wrote their own description.' : 'The Mole only drew this round.';
+      how = r.strength ? `The Mole's ready-made decoys all begin with a word starting with their initial. ${name} starts with ${d.initial}.` : 'No decoy, no initial.';
+    }
+    return { title: r.title, strength: r.strength, what, how };
+  });
 }
 
 // ============ Answers (host) ============
@@ -790,7 +1038,7 @@ function resolveVote(game) {
   } else {
     winner = 'mole'; reason = game.pots.team === game.pots.mole ? 'No majority and the pots were tied. Ties go to the Mole.' : 'No majority. The Mole pot was bigger.';
   }
-  game.outcome = { winner, reason, accused, tally };
+  game.outcome = { winner, reason, accused, tally, tells: tellLines(game) };
   game.state = { phase: 'gameOver' };
   game.status = 'finished';
   pushLog(game, `${winner === 'team' ? 'TEAM' : 'MOLE'} WINS. ${reason}`);
@@ -819,7 +1067,11 @@ export function redactState(game, viewerId) {
       if (t.type === 'telephone') {
         const yourTurn = t.status === 'active' && !t.pub.guessing && t.secret.order[t.pub.stepIdx] === viewer.id;
         you.task = { yourTurn, done: !!mine.done };
-        if (yourTurn) you.task.input = telephoneInputFor(t);
+        if (yourTurn) {
+          you.task.input = telephoneInputFor(t);
+          const d = t.secret.decoys;
+          if (viewer.id === game.mole && t.pub.stepKind === 'text' && d && d.stepIdx === t.pub.stepIdx) you.task.decoys = d.list;
+        }
       } else {
         you.task = JSON.parse(JSON.stringify(mine));
       }
@@ -830,7 +1082,8 @@ export function redactState(game, viewerId) {
     code: game.code,
     host: game.host,
     status: game.status,
-    players: game.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot })),
+    players: game.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, seat: p.seat || null })),
+    tvLive: !!(game.tvSeen && Date.now() - game.tvSeen < 15000),
     pots: game.pots,
     taskIdx: game.taskIdx,
     taskCount: game.taskPlan.length,

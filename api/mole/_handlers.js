@@ -4,7 +4,7 @@
 // deployed as functions.)
 import {
   newGame, newPlayerId, newToken, saveGame, getGame, addPlayer, addBot, removeBot,
-  tickGame, redactState, startGame, beginTasks, beginTask, submitNote, submitAnswer,
+  tickGame, redactState, startGame, beginTasks, beginTask, submitNote, submitNotes, playBoard, markRead, submitAnswer,
   updateBoard, telephoneSubmit, telephoneSkip, nextTask, castVote, closeVote, touchDatabase
 } from './_lib.js';
 
@@ -58,16 +58,19 @@ export async function state(req, res) {
     if (params.token && p.token !== params.token) return res.status(403).json({ error: 'Invalid token' });
   }
 
-  if (tickGame(game)) await saveGame(game);
+  let changed = tickGame(game);
+  // Remember that a shared screen is watching (so the host's phone can stay quiet when the TV plays the melody).
+  if (playerId === 'tv' && (!game.tvSeen || Date.now() - game.tvSeen > 10000)) { game.tvSeen = Date.now(); changed = true; }
+  if (changed) await saveGame(game);
 
   res.setHeader('Cache-Control', 'no-store');
   res.json(redactState(game, playerId === 'tv' ? null : playerId));
 }
 
 // POST action — all game actions.
-// Host-only: startGame, beginTasks, beginTask, answer, board, telephoneSkip, nextTask, closeVote, addBot, removeBot
-// Any player: submitNote, telephoneSubmit, vote
-const HOST_ONLY = new Set(['startGame', 'beginTasks', 'beginTask', 'answer', 'board', 'telephoneSkip', 'nextTask', 'closeVote', 'addBot', 'removeBot']);
+// Host-only: startGame, beginTasks, beginTask, answer, board, play, telephoneSkip, nextTask, closeVote, addBot, removeBot
+// Any player: submitNote, submitNotes, telephoneSubmit, vote, markRead (Mole only, checked in the engine)
+const HOST_ONLY = new Set(['startGame', 'beginTasks', 'beginTask', 'answer', 'board', 'play', 'telephoneSkip', 'nextTask', 'closeVote', 'addBot', 'removeBot']);
 
 export async function action(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -94,7 +97,10 @@ export async function action(req, res) {
     case 'startGame': startGame(game, payload && payload.moleMode); break;
     case 'beginTasks': beginTasks(game); break;
     case 'beginTask': beginTask(game); break;
-    case 'submitNote': result = submitNote(game, playerId, Number(payload && payload.pos), payload && payload.midi); break;
+    case 'submitNote': result = submitNote(game, playerId, Number(payload && payload.n), payload && payload.choice); break;
+    case 'submitNotes': result = submitNotes(game, playerId, payload && payload.choices); break;
+    case 'play': result = playBoard(game); break;
+    case 'markRead': result = markRead(game, playerId, payload && payload.clueIdx, payload && payload.optIdx); break;
     case 'answer': result = submitAnswer(game, payload || {}); break;
     case 'board': result = updateBoard(game, payload && payload.board); break;
     case 'telephoneSubmit': result = telephoneSubmit(game, playerId, payload || {}); break;

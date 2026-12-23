@@ -9,7 +9,7 @@ export const TASK_META = {
   carol: {
     title: 'Name That Carol',
     duration: 360,
-    brief: 'A carol has been chopped into single notes and dealt to your phones. Listen to your notes privately, submit them, then play the assembled melody from the shared screen and name the song. Two tries.'
+    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Nobody can hear their own notes. Submit them, and once every note is in, a clue for each note appears on every phone. Use the clues to put the tiles in order on the shared screen, play the melody there (four plays only), and name the carol. Two tries.'
   },
   reindeer: {
     title: 'Reindeer Lineup',
@@ -29,6 +29,8 @@ export const TASK_META = {
 };
 
 export const MAX_CAROL_NOTES = 20;
+export const NOTES_PER_PLAYER = 3;
+export const MAX_CAROL_PLAYS = 4;
 
 export const CAROLS = [
   {
@@ -78,11 +80,13 @@ export const CAROLS = [
   },
   {
     title: 'God Rest Ye Merry, Gentlemen',
+    repeats: true, // the second line ("Remember Christ our Saviour...") has the same tune
     aliases: ['god rest ye merry gentlemen', 'god rest you merry gentlemen', 'god rest ye merry', 'god rest you merry'],
     notes: [[64,1],[64,1],[71,1],[71,1],[69,1],[67,1],[66,1],[64,1],[62,1],[64,1],[66,1],[67,1],[69,1],[71,2]]
   },
   {
     title: 'Good King Wenceslas',
+    repeats: true, // "When the snow lay round about..." repeats the first line
     aliases: ['good king wenceslas', 'king wenceslas', 'good king wenceslaus'],
     notes: [[65,1],[65,1],[65,1],[67,1],[65,1],[65,1],[60,2],[62,1],[60,1],[62,1],[64,1],[65,2],[65,2]]
   }
@@ -169,3 +173,18 @@ export const SUSPECT_ATTRS = [
     { id: 'none',  short: 'Empty hands', text: 'is holding nothing',     neg: 'is holding something' }
   ]}
 ];
+
+// Adjectives by first letter, for the Mole's decoy descriptions in Telephone.
+// The decoys the Mole is offered all start with a word beginning with the
+// Mole's own initial: one of the game's tells.
+export const ADJECTIVES = {
+  A: ['angry', 'awkward', 'ancient'], B: ['bouncy', 'bald', 'bearded'], C: ['cranky', 'clumsy', 'chubby'],
+  D: ['dizzy', 'dancing', 'drowsy'], E: ['enormous', 'eager', 'elderly'], F: ['fuzzy', 'frozen', 'fancy'],
+  G: ['giant', 'giggling', 'grumpy'], H: ['hungry', 'hairy', 'hiccuping'], I: ['itchy', 'invisible', 'icy'],
+  J: ['jolly', 'jittery', 'jumbo'], K: ['kneeling', 'kooky', 'knitted'], L: ['lazy', 'lanky', 'lopsided'],
+  M: ['muddy', 'mighty', 'miniature'], N: ['nervous', 'noisy', 'nimble'], O: ['old', 'odd', 'oversized'],
+  P: ['purple', 'panicked', 'plump'], Q: ['quiet', 'quirky', 'queasy'], R: ['rusty', 'rowdy', 'rosy'],
+  S: ['sleepy', 'soggy', 'sneaky'], T: ['tiny', 'tipsy', 'ticklish'], U: ['upside-down', 'uneasy', 'unlucky'],
+  V: ['vain', 'velvet', 'vanishing'], W: ['wobbly', 'wrinkly', 'wet'], X: ['xmas-crazed', 'xylophone-playing', 'x-rayed'],
+  Y: ['yawning', 'yellow', 'young'], Z: ['zany', 'zigzagging', 'zombie']
+};

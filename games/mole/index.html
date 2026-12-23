@@ -173,6 +173,29 @@
     body.tv table.recap { font-size: 20px; }
     .log { font-size: 12px; color: var(--faint); max-height: 90px; overflow: auto; }
     .chat { display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow: auto; }
+    .seat { font-size: 11px; opacity: 0.65; margin-right: 3px; }
+    .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+    .strip .tile-slot { position: relative; border: 1px dashed #3a4b5a; border-radius: 10px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f1a24; cursor: pointer; }
+    .strip .tile-slot.long { min-height: 64px; border-style: solid; }
+    .strip .tile-slot .n { position: absolute; top: 3px; left: 6px; font-size: 10px; color: var(--faint); }
+    .strip .tile-slot .len { position: absolute; bottom: 3px; right: 6px; font-size: 9px; color: var(--faint); letter-spacing: 0.05em; }
+    .strip .tile-slot .lb { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--gold); }
+    .strip .tile-slot.filled { border-color: var(--gold); background: #1b2230; }
+    .strip .tile-slot.target { border-color: var(--team); box-shadow: 0 0 0 2px #2bb67333; }
+    .strip .tile-slot.playing { background: #2b3b1f; }
+    .tray { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tray .tile { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 48px; text-align: center; background: #15202b; cursor: pointer; }
+    .tray .tile .lb { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--gold); line-height: 1; }
+    .tray .tile .len { font-size: 9px; color: var(--faint); letter-spacing: 0.05em; }
+    .tray .tile.selected { border-color: var(--team); background: #0d2a36; }
+    .clue-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+    .clue-list label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.35; cursor: pointer; }
+    .clue-list label.done { opacity: 0.4; text-decoration: line-through; }
+    .clue-list input { margin-top: 3px; }
+    .clue .opt.read { outline: 2px solid var(--gold); }
+    .note-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #15202b; }
+    .note-card .len { font-size: 11px; color: var(--faint); letter-spacing: 0.06em; }
+    .sound-btn { position: fixed; top: 10px; right: 10px; z-index: 20; }
     .chat .line { font-size: 14px; line-height: 1.35; }
     .chat .line b { color: var(--gold); font-weight: 700; }
     .player.bot { opacity: 0.85; }
@@ -198,6 +221,7 @@
     const ui = {
       roleShown: false, chip: null, sketch: {}, revealed: false, suspectPick: null, optionPick: null,
       board: null, boardTask: -1, sketchTask: -1,
+      slots: null, slotsTask: -1, tile: null, noteChoice: {}, clueTicks: {}, playedId: null, soundOn: false,
       drawStep: -1, drawColor: '#111111', drawWidth: 5, lastPlayedNote: null, telePrompted: false
     };
     const audio = { ctx: null };
@@ -291,7 +315,7 @@
     // ===== Render =====
     function renderKey(g) {
       return JSON.stringify([g.status, g.state, g.taskIdx, g.task, g.pots, g.players, g.you, g.voted, g.outcome, g.votes, g.mole, g.chat,
-        ui.roleShown, ui.chip, ui.board, ui.sketch, ui.revealed, ui.suspectPick, ui.optionPick, ui.drawColor]);
+        ui.roleShown, ui.chip, ui.board, ui.sketch, ui.revealed, ui.suspectPick, ui.optionPick, ui.drawColor, ui.slots, ui.tile, ui.noteChoice, ui.clueTicks, ui.soundOn]);
     }
     function render(force) {
       const app = document.getElementById('app');
@@ -310,6 +334,18 @@
       });
       updateClocks();
       const chat = document.getElementById('chat'); if (chat) chat.scrollTop = chat.scrollHeight;
+      maybePlayFromServer(g);
+    }
+    // The host's "Play the melody" goes through the server (it counts plays). The TV plays it;
+    // the host's phone plays it too unless a TV is watching.
+    function maybePlayFromServer(g) {
+      const t = g.task; if (!t || t.type !== 'carol' || !t.pub || !t.pub.lastPlay) return;
+      const lp = t.pub.lastPlay;
+      if (ui.playedId === lp.id) return;
+      ui.playedId = lp.id;
+      if (!state.loadedAt || lp.id < state.loadedAt - 5000) return; // a play from before this page opened
+      const shouldPlay = TV ? ui.soundOn : (isHost(g) && !g.tvLive);
+      if (shouldPlay) playSequence(lp.melody, t.pub.beats);
     }
     function preserveInputs(fn) {
       const saved = {};
@@ -365,6 +401,7 @@
             <div class="stack" style="margin-top:10px;font-size:14px;line-height:1.5">
               <p><b>Four tasks</b>, each worth 100 points and each on a clock. Every player's phone holds part of the solution. Solve fast and the points go to the <b class="gold">Team</b>. Solve slowly or fail, and they go to the <b style="color:var(--mole)">Mole</b>.</p>
               <p><b>One player is the Mole.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
+              <p><b>Every sabotage leaves a trace.</b> Somewhere in each round, something small points at the Mole: a letter, a number, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
               <p><b>At the end, vote.</b> A majority on the Mole wins it for the team no matter the score. A majority on an innocent hands the game to the Mole. No majority, and the bigger pot wins (ties to the Mole).</p>
               <p class="small">Shared screen: open <b>${esc(location.origin + location.pathname)}?tv=CODE</b> on a TV browser.</p>
               <p class="small">Testing alone? Host a room and add bots in the lobby. They play every task and vote, and one of them can be the Mole.</p>
@@ -383,7 +420,7 @@
       return (_qr[code] = q.createSvgTag({ cellSize: 4, scalable: true }));
     }
     function playersHtml(g, extraClass) {
-      return `<div class="players">${g.players.map(p => `<span class="player ${g.you && p.id === g.you.id ? 'you' : ''} ${p.bot ? 'bot' : ''} ${extraClass ? extraClass(p) : ''}">${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.id === g.host ? ' 👑' : ''}</span>`).join('')}</div>`;
+      return `<div class="players">${g.players.map(p => `<span class="player ${g.you && p.id === g.you.id ? 'you' : ''} ${p.bot ? 'bot' : ''} ${extraClass ? extraClass(p) : ''}">${p.seat ? `<span class="seat">#${p.seat}</span>` : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.id === g.host ? ' 👑' : ''}</span>`).join('')}</div>`;
     }
     function renderLobby(app, g) {
       const host = isHost(g);
@@ -432,10 +469,12 @@
           <div class="role-card ${ui.roleShown ? 'shown ' + (mole ? 'mole' : 'det') : ''}" onclick="ui.roleShown=!ui.roleShown;render(true)">
             ${ui.roleShown ? (mole
               ? `<div class="big" style="color:var(--mole)">You are THE MOLE</div>
-                 <p>Blend in. On every task your phone shows the true piece <b>and</b> wrong ones. Show or say whichever you like. Slow the room down. Nobody can see your screen.</p>
+                 <p>Blend in. On every task your phone shows the true piece <b>and</b> wrong ones. Use whichever you like. Slow the room down. Nobody can see your screen.</p>
+                 <p class="small">Careful: every sabotage leaves a small trace that points at you. Lie a lot and a sharp detective can follow the trail.</p>
                  <p class="small">You win if the Mole pot is bigger at the end, or if the room pins it on an innocent player.</p>`
               : `<div class="big" style="color:var(--team)">You are a DETECTIVE</div>
                  <p>Work fast, work together. Everything on your phone is true. Someone in the room is lying.</p>
+                 <p class="small">Every sabotage leaves a small trace: a letter, a number, a word. Watch for patterns.</p>
                  <p class="small">The team wins by out-scoring the Mole, or by naming them in the final vote.</p>`)
               : `<div class="big muted">Tap to reveal</div><p class="small">Tap again to hide</p>`}
           </div>
@@ -556,36 +595,78 @@
     }
     function playSolution(melody, beats) {
       const c = ctx(); let t = c.currentTime + 0.1;
-      melody.forEach((m, i) => { playNote(m, beats[i], t); t += beats[i] * BEAT; });
+      melody.forEach((m, i) => { if (m != null) playNote(m, beats[i], t); t += beats[i] * BEAT; });
     }
+    function playSequence(melody, beats) {
+      const c = ctx(); let t = c.currentTime + 0.1;
+      const slots = document.querySelectorAll('.strip .tile-slot');
+      melody.forEach((m, i) => {
+        if (m != null) playNote(m, beats[i], t);
+        const delay = (t - c.currentTime) * 1000;
+        setTimeout(() => { slots.forEach(s => s.classList.remove('playing')); if (slots[i]) slots[i].classList.add('playing'); }, delay);
+        t += beats[i] * BEAT;
+      });
+      setTimeout(() => slots.forEach(s => s.classList.remove('playing')), (t - c.currentTime) * 1000 + 100);
+    }
+    function enableSound() { ctx(); ui.soundOn = true; const b = document.getElementById('sound-btn'); if (b) b.remove(); toast('Sound on'); }
 
     // ===== Task: Carol =====
+    const lenWord = (b) => b >= 2 ? 'LONG' : b >= 1.5 ? 'LONGISH' : b <= 0.5 ? 'QUICK' : 'SHORT';
     function carolHtml(g) {
-      const t = g.task, pub = t.pub;
-      const mine = g.you && g.you.task && g.you.task.notes;
+      const t = g.task, pub = t.pub, host = isHost(g);
+      const yt = g.you && g.you.task;
       let priv = '';
-      if (mine) {
+      if (yt && yt.notes) {
+        const allIn = yt.notes.every(n => n.submitted);
+        const isMole = !!yt.options;
         priv = `<div class="panel private"><h3>Your notes (private)</h3>
-          <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Pick which sound goes in. Only you see these options.' : 'Listen quietly, then submit each note.'}</p>
-          <div class="notes">${mine.map(n => `
-            <div class="note ${n.submitted ? 'sent' : ''}">
-              <div class="row"><span class="pos">Note ${n.pos + 1} <span class="small">of ${pub.total}</span></span><span class="grow"></span>
-                ${n.submitted ? '<span class="small">✓ sent</span>' : (n.options ? '' : `<button class="small" onclick="previewNote(${n.midi},${n.beats})">▶ Listen</button><button class="small primary" onclick="submitNote(${n.pos},${n.midi})">Submit</button>`)}
-              </div>
-              ${!n.submitted && n.options ? `<div class="opts">${n.options.map(o => `<button class="chip" onclick="previewNote(${o.midi},${n.beats})">▶ ${esc(o.label)}</button>`).join('')}</div>
-                <div class="opts">${n.options.map(o => `<button class="chip small" onclick="submitNote(${n.pos},${o.midi})">Send ${esc(o.label.toLowerCase())}</button>`).join('')}</div>` : ''}
-            </div>`).join('')}</div></div>`;
+          <p class="small" style="margin-bottom:10px">${isMole
+            ? 'Nobody can hear these, including you. For each note choose the true note or a sabotage. A sabotaged note plays wrong AND comes with a false clue. Every sabotage leaves a trace.'
+            : 'Nobody can hear these, including you. Submit them. Once every note is in, a clue for each note appears on every phone.'}</p>
+          <div class="stack" style="gap:8px">${yt.notes.map(n => `
+            <div class="note-card"><div class="row"><b>Note ${n.n}</b><span class="len">${lenWord(n.beats)}</span><span class="grow"></span>${n.submitted ? '<span class="small">✓ sent</span>' : ''}</div>
+              ${isMole && !n.submitted ? `<div class="opts" style="margin-top:8px">${yt.options.map(o => `<button class="chip small ${(ui.noteChoice[n.n] || 'true') === o.id ? 'selected' : ''}" onclick="ui.noteChoice[${n.n}]='${o.id}';render(true)">${esc(o.label)}</button>`).join('')}</div>` : ''}
+            </div>`).join('')}</div>
+          ${allIn ? '' : `<button class="primary wide" style="margin-top:10px" onclick="submitNotes()">Submit my notes</button>`}
+        </div>`;
       }
-      const strip = `<div class="melody">${pub.melody.map((m, i) => `<div class="slot ${m != null ? 'in' : ''}">${i + 1}</div>`).join('')}</div>`;
-      const shared = `<div class="panel shared"><h3>Shared screen</h3>
-        <div class="row"><b>${pub.submittedCount} of ${pub.total} notes in</b><span class="grow"></span><button onclick="playMelody()">▶ Play the melody</button></div>
+      if (!pub.cluesOpen) {
+        return priv + `<div class="panel shared"><h3>Shared screen</h3>
+          <p><b>${pub.submittedCount} of ${pub.total} notes in.</b> The clues unlock when the last note lands.</p>
+          <div class="strip" style="margin-top:10px">${pub.beats.map((b, i) => `<div class="tile-slot ${b >= 2 ? 'long' : ''}"><span class="n">${i + 1}</span><span class="len">${lenWord(b)}</span></div>`).join('')}</div>
+          <p class="small" style="margin-top:8px">${pub.total} slots. Long notes have solid borders.</p></div>`;
+      }
+      // Clues open: tiles, slots, plays, guess.
+      if (host && ui.slotsTask !== g.taskIdx) { ui.slots = [...((t.board && t.board.slots) || new Array(pub.total).fill(null))]; ui.slotsTask = g.taskIdx; ui.tile = null; }
+      const slots = host ? ui.slots : ((t.board && t.board.slots) || new Array(pub.total).fill(null));
+      const placed = new Set(slots.filter(Boolean));
+      const tray = pub.tray.filter(x => !placed.has(x.label));
+      const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot ${pub.beats[i] >= 2 ? 'long' : ''} ${l ? 'filled' : ''} ${host && ui.tile && !l ? 'target' : ''}" ${host ? `onclick="carolSlotTap(${i})"` : ''}><span class="n">${i + 1}</span>${l ? `<span class="lb">${esc(l)}</span>` : ''}<span class="len">${lenWord(pub.beats[i])}</span></div>`).join('')}</div>`;
+      const trayHtml = `<div class="tray" style="margin-top:10px">${tray.map(x => `<div class="tile ${ui.tile === x.label ? 'selected' : ''}" ${host ? `onclick="carolTileTap('${x.label}')"` : ''}><div class="lb">${esc(x.label)}</div><div class="len">${lenWord(x.beats)}</div></div>`).join('') || '<span class="small muted">All tiles placed.</span>'}</div>`;
+      const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
         ${strip}
-        <p class="small">Missing notes play as silence. Nobody is told who sent what.</p>
-        ${isHost(g) ? `<div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="Name the carol..." onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()">Guess</button></div>${triesHtml(t)}` : `<p class="small" style="margin-top:8px">The host types the title. ${triesHtml(t)}</p>`}
+        ${trayHtml}
+        ${host ? `<p class="small" style="margin-top:8px">Tap a tile, then a slot. Tap a placed tile to take it back.</p>
+          <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')" ${pub.playsLeft > 0 ? '' : 'disabled'}>▶ Play the melody <span class="small">(${pub.playsLeft} left)</span></button></div>
+          <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="Name the carol..." onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()">Guess</button></div>${triesHtml(t)}`
+          : `<p class="small" style="margin-top:8px">The host places the tiles and plays the melody from here. ${pub.playsLeft} plays left. ${triesHtml(t)}</p>`}
+        ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the melody.</p>` : ''}
       </div>`;
-      return priv + shared;
+      const ticks = ui.clueTicks[g.taskIdx] || (ui.clueTicks[g.taskIdx] = {});
+      const clues = `<div class="panel"><h3>The clues · one per note</h3>
+        <p class="small" style="margin-bottom:8px">Nobody is told who held which note. Tick the ones you have used.</p>
+        <div class="clue-list">${pub.clues.map((c, i) => `<label class="${ticks[i] ? 'done' : ''}"><input type="checkbox" ${ticks[i] ? 'checked' : ''} onchange="ui.clueTicks[${g.taskIdx}][${i}]=this.checked;render(true)"><span>${esc(c)}</span></label>`).join('')}</div></div>`;
+      return priv + shared + clues;
     }
-    async function submitNote(pos, midi) { try { await doAction('submitNote', { pos, midi }); } catch (e) {} }
+    async function submitNotes() { try { await doAction('submitNotes', { choices: ui.noteChoice }); ui.noteChoice = {}; } catch (e) {} }
+    function carolTileTap(label) { ui.tile = ui.tile === label ? null : label; render(true); }
+    function carolSlotTap(i) {
+      const slots = [...ui.slots];
+      if (slots[i]) { slots[i] = null; }
+      else if (ui.tile) { slots[i] = ui.tile; ui.tile = null; }
+      else return;
+      ui.slots = slots; render(true); syncBoard({ slots });
+    }
     async function answerCarol() {
       const el = document.getElementById('answer-input'); const answer = (el.value || '').trim(); if (!answer) return;
       try { const r = await doAction('answer', { answer }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Not it. One try left.', 'error'); el.value = ''; } } catch (e) {}
@@ -601,9 +682,9 @@
       const bank = t.pub.names.filter(n => !placed.has(n));
       const clues = g.you && g.you.task && g.you.task.clues;
       const priv = clues ? `<div class="panel private"><h3>Your facts (private)</h3>
-        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read ONE line from each box aloud. The green one is true; the red ones are not.' : 'Read these out loud. They are all true.'}</p>
-        <div class="stack" style="gap:8px">${clues.map(c => c.options
-          ? `<div class="clue">${c.options.map(o => `<button class="opt ${o.isTrue ? 'true' : 'false'}"><span class="tag ${o.isTrue ? 'true' : 'false'}">${o.isTrue ? 'true' : 'false'}</span>${esc(o.text)}</button>`).join('')}</div>`
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read ONE line from each box aloud and tap the line you read. The green one is true; the red ones are not. Every lie leaves a trace.' : 'Read these out loud. They are all true.'}</p>
+        <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
+          ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.isTrue ? 'true' : 'false'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.isTrue ? 'true' : 'false'}">${c.read === oi ? 'read ✓' : (o.isTrue ? 'true' : 'false')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
       const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
         <div class="sleigh">${order.map((n, i) => `<div class="slot9 ${n ? 'filled' : ''} ${host && ui.chip && !n ? 'target' : ''}" ${host ? `onclick="slotTap(${i})"` : ''}><span class="n">${i + 1}</span><span class="nm">${n ? esc(n) : ''}</span></div>`).join('')}</div>
@@ -687,9 +768,9 @@
       const revealed = host ? ui.revealed : !!board.revealed;
       const clues = g.you && g.you.task && g.you.task.clues;
       const priv = clues ? `<div class="panel private"><h3>Your features (private)</h3>
-        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Call out ONE line from each box. Green is true; red is not.' : 'Call these out. They are all true.'}</p>
-        <div class="stack" style="gap:8px">${clues.map(c => c.options
-          ? `<div class="clue">${c.options.map(o => `<button class="opt ${o.isTrue ? 'true' : 'false'}"><span class="tag ${o.isTrue ? 'true' : 'false'}">${o.isTrue ? 'true' : 'false'}</span>${esc(o.text)}</button>`).join('')}</div>`
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Call out ONE line from each box and tap the line you used. Green is true; red is not. Every lie leaves a trace.' : 'Call these out. They are all true.'}</p>
+        <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
+          ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.isTrue ? 'true' : 'false'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.isTrue ? 'true' : 'false'}">${c.read === oi ? 'read ✓' : (o.isTrue ? 'true' : 'false')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
       let shared = `<div class="panel shared"><h3>Shared screen · the sketch</h3>
         <div class="sketch">${faceSvg(sketch)}</div>`;
@@ -719,7 +800,9 @@
         const kind = pub.stepKind;
         priv = `<div class="panel private"><h3>Your turn · ${kind === 'draw' ? 'draw this' : 'describe this drawing'} · <span data-step-end="${pub.stepDeadline}" data-auto="1">--</span></h3>
           <div class="tele-input">${yt.input.kind === 'draw' ? `<img src="${yt.input.content}" alt="previous drawing">` : `<div class="txt">${esc(yt.input.content)}</div>`}</div>
-          ${kind === 'text' ? `<textarea id="tele-text" placeholder="What is happening in this picture?" maxlength="140" style="margin-top:10px"></textarea><button class="primary wide" style="margin-top:8px" onclick="teleSubmitText()">Send it down the line</button>` : `<p class="small" style="margin-top:8px">Draw below. It sends automatically when the clock hits zero.</p>`}
+          ${kind === 'text' ? `<textarea id="tele-text" placeholder="What is happening in this picture?" maxlength="140" style="margin-top:10px"></textarea>
+            ${yt.decoys ? `<p class="small" style="margin-top:8px">Mole only: ready-made wrong descriptions. Tap one to use it, or write your own. Decoys leave a trace.</p><div class="opts">${yt.decoys.map(d => `<button class="chip small" onclick="document.getElementById('tele-text').value=${JSON.stringify(d).replace(/"/g, '&quot;')}">${esc(d)}</button>`).join('')}</div>` : ''}
+            <button class="primary wide" style="margin-top:8px" onclick="teleSubmitText()">Send it down the line</button>` : `<p class="small" style="margin-top:8px">Draw below. It sends automatically when the clock hits zero.</p>`}
         </div>`;
       } else if (yt) {
         priv = `<div class="panel private"><h3>Telephone</h3><p>${yt.done ? 'You have had your turn. Sit back.' : 'Your turn is coming. Watch your phone.'}</p></div>`;
@@ -803,7 +886,9 @@
     function resultHtml(g) {
       const t = g.task, r = t.result, s = r.solution;
       let detail = '';
-      if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p><button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(t.pub.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick="playMelody()">▶ Play what was submitted</button>`;
+      if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p>
+        <p style="margin-top:6px">${s.tampered ? `The Mole tampered with <b style="color:var(--mole)">${s.tampered}</b> note${s.tampered > 1 ? 's' : ''}.` : 'The Mole left the notes alone this round.'}</p>
+        ${TV && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(t.pub.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(t.pub.beats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
       else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
       else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">The whole chain, in order. No names.</p>
@@ -856,6 +941,10 @@
           <div class="pots"><div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div></div>
         </div>
         <div class="panel"><h3>The vote</h3>${tally.length ? tally.map(x => `<div class="row"><span class="grow">${esc(x.name)}</span><b>${x.n}</b></div>`).join('') : '<p class="muted">No votes were cast.</p>'}</div>
+        ${o.tells && o.tells.length ? `<div class="panel shared"><h3>The tells · how ${esc(moleP ? moleP.name : 'the Mole')} gave it away</h3>
+          <p class="small" style="margin-bottom:10px">${esc(moleP ? moleP.name : '')} was seat <b>#${moleP ? moleP.seat : '?'}</b>. Every sabotage left a trace. Here is what there was to find.</p>
+          <div class="stack" style="gap:10px">${o.tells.map(tl => `<div class="note-card"><div class="row"><b>${esc(tl.title)}</b><span class="grow"></span><span class="small">${tl.strength ? '🔎'.repeat(Math.min(3, tl.strength)) : 'clean'}</span></div>
+            <p style="margin-top:6px;font-size:14px">${esc(tl.what)}</p><p class="small" style="margin-top:4px">${esc(tl.how)}</p></div>`).join('')}</div></div>` : ''}
         <div class="panel"><h3>Task recap</h3>
           <table class="recap"><tr><th>Task</th><th>Result</th><th>Time</th><th style="color:var(--team)">Team</th><th style="color:var(--mole)">Mole</th></tr>
           ${g.history.map(h => `<tr><td>${esc(h.title)}</td><td>${h.solved ? 'Solved' : 'Failed'}</td><td>${fmt(h.seconds)}</td><td>+${h.teamPts}</td><td>+${h.molePts}</td></tr>`).join('')}</table>
@@ -865,6 +954,8 @@
     }
 
     // ===== Boot =====
+    state.loadedAt = Date.now();
+    if (TV) { const b = document.createElement('button'); b.id = 'sound-btn'; b.className = 'small sound-btn primary'; b.textContent = '🔊 Enable sound'; b.onclick = enableSound; document.body.appendChild(b); }
     state.session = loadSession();
     if (TV && qs.get('tv') && qs.get('tv').length === 6 && !state.session) { state.session = { code: qs.get('tv').toUpperCase(), playerId: 'tv' }; saveSession(state.session); }
     render();

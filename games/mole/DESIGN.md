@@ -49,15 +49,11 @@ The Mole votes too and can push the room toward a wrong accusation.
 ## Tasks
 
 ### 1. Name That Carol (6 minutes)
-The melody of a well-known carol is cut into single notes. Each player gets
-several notes spread through the song, each with its position number. Players
-can listen to their own notes privately and then submit them. Submissions are
-anonymous: the server stores the note by position only, never by player.
-When all notes are in, anyone can play the assembled melody from the shared
-screen. The host types the song title (fuzzy matched). Two tries.
+Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length (short, long). Detectives submit. The Mole chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
 
-Mole menu for each note: the true note, a note one step off, a note three
-steps off, a note a fifth off, and a fart. Subtle or obvious, their call.
+When the last note is in, the shared screen shows a tray of anonymous tiles (letter label plus length) and the empty slot strip, and every phone shows one clue per note, shuffled: "Tile K comes right after tile B", "Tile R is 3 slots after tile K", "Tile F is the very first note". The honest clues always resolve by chaining from a few anchors. A false clue claims a slot that belongs to another tile, so sabotage shows up as contradictions and an orphaned slot.
+
+The host places tiles on the shared screen, and can play what is on the board four times per task (the server counts plays; the TV plays the sound, the host's phone only when no TV is watching). Naming the carol solves the task. The result says how many notes were tampered with, never which.
 
 ### 2. Reindeer Lineup (8 minutes)
 Nine reindeer stand in a secret order. Each player's phone holds true facts
@@ -87,6 +83,16 @@ Two tries. Then the whole chain is shown, with no names.
 
 The Mole has no special menu here. On their turn they can draw or write
 whatever they like, and the chain is anonymous.
+
+## The tells
+Like the TV show, every sabotage leaves a small trace that points at the Mole. Nothing points at a Mole who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
+
+- **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters.
+- **Reindeer:** every false fact the Mole can choose contains the Mole's seat number ("Comet is in position 4", "Exactly 2 reindeer stand between..."). The Mole taps the line they read so the finale can quote it.
+- **Suspect:** the Mole's false features all describe the lineup suspect whose number is the Mole's seat (that suspect differs from the culprit in every feature, and is never the culprit).
+- **Telephone:** when the Mole describes, they are offered three ready-made decoys, each beginning with a word that starts with the Mole's initial. Drawing leaves no trace.
+
+The game-over screen walks through every round: what the Mole did and what there was to notice.
 
 ## Design rules that keep the Mole alive
 
