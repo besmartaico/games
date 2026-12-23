@@ -265,7 +265,9 @@
     const FART = 0;
     const qs = new URLSearchParams(location.search);
     const TV = qs.has('tv');
-    if (TV) document.body.classList.add('tv');
+    const CONSOLE = !TV && qs.has('console'); // a host computer: the shared screen plus the host's controls, none of the host's private cards
+    if (TV || CONSOLE) document.body.classList.add('tv');
+    if (CONSOLE) document.body.classList.add('console');
 
     const state = { session: null, game: null, pollTimer: null, offset: 0, lastKey: null };
     const ui = {
@@ -277,7 +279,7 @@
     const audio = { ctx: null };
 
     // ===== Session =====
-    const SKEY = TV ? 'mole_tv_session' : 'mole_session';
+    const SKEY = TV ? 'mole_tv_session' : CONSOLE ? 'mole_console_session' : 'mole_session';
     function loadSession() { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
     function saveSession(s) { try { sessionStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) {} }
     function clearSession() { sessionStorage.removeItem(SKEY); state.session = null; state.game = null; state.lastKey = null; }
@@ -401,7 +403,7 @@
       if (ui.playedId === lp.id) return;
       ui.playedId = lp.id;
       if (!state.loadedAt || lp.id < state.loadedAt - 5000) return; // a play from before this page opened
-      const shouldPlay = TV ? ui.soundOn : (isHost(g) && !g.tvLive);
+      const shouldPlay = (TV || CONSOLE) ? ui.soundOn : (isHost(g) && !g.tvLive);
       if (shouldPlay) playSequence(lp.melody, lp.beats || lp.melody.map(() => 1));
     }
     function preserveInputs(fn) {
@@ -414,6 +416,9 @@
     }
     function me(g) { return g.you; }
     function isHost(g) { return !!(g.you && g.you.isHost); }
+    function isPlayer(g) { return !!(g.you && !g.you.console); }
+    function consoleLink(g) { const s = state.session || {}; return `${location.origin}${location.pathname}?console=${encodeURIComponent(g.code)}&p=${encodeURIComponent(s.playerId || '')}&k=${encodeURIComponent(s.token || '')}`; }
+    async function copyConsoleLink() { const g = state.game; if (!g) return; try { await navigator.clipboard.writeText(consoleLink(g)); toast('Host computer link copied'); } catch (e) { prompt('Copy this link', consoleLink(g)); } }
 
     // ----- Welcome -----
     function renderWelcome(app) {
@@ -477,7 +482,7 @@
       return (_qr[code] = q.createSvgTag({ cellSize: 4, scalable: true }));
     }
     function playersHtml(g, extraClass) {
-      return `<div class="players">${g.players.map(p => `<span class="player ${g.you && p.id === g.you.id ? 'you' : ''} ${p.bot ? 'bot' : ''} ${extraClass ? extraClass(p) : ''}">${p.seat ? `<span class="seat">#${p.seat}</span>` : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.id === g.host ? ' 👑' : ''}</span>`).join('')}</div>`;
+      return `<div class="players">${g.players.map(p => `<span class="player ${isPlayer(g) && p.id === g.you.id ? 'you' : ''} ${p.bot ? 'bot' : ''} ${extraClass ? extraClass(p) : ''}">${p.seat ? `<span class="seat">#${p.seat}</span>` : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.id === g.host ? ' 👑' : ''}</span>`).join('')}</div>`;
     }
     function renderLobby(app, g) {
       const host = isHost(g);
@@ -502,20 +507,22 @@
                    <select id="mole-mode"><option value="random">Random (bots included)</option><option value="bot">A bot</option><option value="host">Me</option></select></div></div>` : ''}
                <button class="primary" onclick="startGame()" ${can ? '' : 'disabled'}>${can ? 'Start the game' : 'Need at least 3 players'}</button>
                <div class="row" style="gap:8px;justify-content:center"><button class="small" onclick="doAction('addBot')" ${g.players.length >= 12 ? 'disabled' : ''}>🤖 Add a bot</button>${bots ? `<button class="small" onclick="doAction('removeBot')">Remove a bot</button>` : ''}</div>
-               <p class="small center">Shared screen: open <b>${esc(location.host + location.pathname)}?tv=${esc(g.code)}</b> on a TV.</p>`
+               <p class="small center">Shared screen: open <b>${esc(location.host + location.pathname)}?tv=${esc(g.code)}</b> on a TV.</p>
+               ${CONSOLE ? '' : `<div class="panel" style="margin-top:4px"><h3>Host computer</h3><p class="small" style="margin-bottom:8px">Run the game from a laptop so your own cards stay on your phone. The computer gets the shared screen and every host control, and never your private clues or role.</p><button class="small" onclick="copyConsoleLink()">Copy the host computer link</button><p class="small muted" style="margin-top:6px;word-break:break-all">${esc(consoleLink(g))}</p></div>`}`
             : `<p class="center muted">Waiting for the host to start...</p>`}
-          ${TV ? '' : `<button class="small" onclick="exitGame()">Leave</button>`}
+          ${TV ? '' : `<button class="small" onclick="exitGame()">${CONSOLE ? 'Close the console' : 'Leave'}</button>`}
         </div>`;
       const w = document.getElementById('qr-wrap'); if (w) w.innerHTML = qrSvgFor(g.code);
     }
 
     // ----- Role reveal -----
     function renderRole(app, g) {
-      if (TV || !g.you) {
+      if (TV || !isPlayer(g)) {
         app.innerHTML = `<div class="stack center" style="padding-top:30px">
           <h1>Roles are dealt</h1>
           <p class="muted" style="font-size:1.2em">Everyone: tap the card on your phone to see your role. Keep it to yourself.</p>
           <div class="panel">${playersHtml(g)}</div>
+          ${isHost(g) ? `<button class="primary" onclick="doAction('beginTasks')">Everyone has looked. Begin the tasks</button>` : ''}
         </div>`;
         return;
       }
@@ -741,7 +748,7 @@
           <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < pub.total ? `Place every tile first (${placed.size} of ${pub.total})` : 'Name the carol...'}" ${placed.size < pub.total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
           <p class="small" style="margin-top:6px">The carol can only be named once every tile is in its right place. Wrong names cost 30 s.</p>`
           : `${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${triesHtml(t)}</p>`}
-        ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
+        ${(TV || CONSOLE) && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
       </div>`;
       return priv + shared;
     }
@@ -1095,7 +1102,7 @@
       if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p>
         <p style="margin-top:6px">${s.tampered ? `The Mole tampered with <b style="color:var(--mole)">${s.tampered}</b> note${s.tampered > 1 ? 's' : ''}.` : 'The Mole left the notes alone this round.'}</p>
         ${boardReviewHtml(s)}
-        ${TV && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
+        ${(TV || CONSOLE) && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
       else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
       else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">Chain ${s.round || ''}, in order.</p>
@@ -1114,7 +1121,7 @@
       const voted = new Set(g.voted);
       const list = playersHtml(g, p => voted.has(p.id) ? 'voted' : '');
       let mine = '';
-      if (g.you) {
+      if (isPlayer(g)) {
         mine = `<div class="panel private"><h3>Who is the Mole?</h3>
           <div class="options">${g.players.filter(p => p.id !== g.you.id).map(p => `<button class="${g.you.vote === p.id ? 'selected' : ''}" onclick="doAction('vote',{targetId:'${p.id}'})">${esc(p.name)}</button>`).join('')}</div>
           <p class="small" style="margin-top:8px">${g.you.vote ? 'Vote cast. You can change it until the vote closes.' : 'Tap a name. You can change it until the vote closes.'}</p></div>`;
@@ -1162,9 +1169,10 @@
 
     // ===== Boot =====
     state.loadedAt = Date.now();
-    if (TV) { const b = document.createElement('button'); b.id = 'sound-btn'; b.className = 'small sound-btn primary'; b.textContent = '🔊 Enable sound'; b.onclick = enableSound; document.body.appendChild(b); }
+    if (TV || CONSOLE) { const b = document.createElement('button'); b.id = 'sound-btn'; b.className = 'small sound-btn primary'; b.textContent = '🔊 Enable sound'; b.onclick = enableSound; document.body.appendChild(b); }
     state.session = loadSession();
     if (TV && qs.get('tv') && qs.get('tv').length === 6 && !state.session) { state.session = { code: qs.get('tv').toUpperCase(), playerId: 'tv' }; saveSession(state.session); }
+    if (CONSOLE && qs.get('console') && qs.get('p') && qs.get('k')) { state.session = { code: qs.get('console').toUpperCase(), playerId: qs.get('p'), token: qs.get('k'), console: true }; saveSession(state.session); history.replaceState(null, '', location.pathname + '?console=' + encodeURIComponent(state.session.code)); }
     render();
     if (state.session) startPolling();
   </script>

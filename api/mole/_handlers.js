@@ -52,18 +52,29 @@ export async function state(req, res) {
   const game = await getGame(code);
   if (!game) return res.status(404).json({ error: 'Game not found' });
 
+  // A host console is a shared screen with the host's controls: it proves it holds the host's
+  // token, but it is served the public view, so nothing private to the host's own phone shows on it.
+  const isConsole = !!params.console && playerId !== 'tv';
+  let viewer = null;
   if (playerId !== 'tv') {
     const p = game.players.find(x => x.id === playerId);
     if (!p) return res.status(403).json({ error: 'Not a player' });
     if (params.token && p.token !== params.token) return res.status(403).json({ error: 'Invalid token' });
+    if (isConsole && (game.host !== p.id || !params.token)) return res.status(403).json({ error: 'The console needs the host' });
+    viewer = p;
   }
 
   let changed = tickGame(game);
   // Remember that a shared screen is watching (so the host's phone can stay quiet when the TV plays the melody).
-  if (playerId === 'tv' && (!game.tvSeen || Date.now() - game.tvSeen > 10000)) { game.tvSeen = Date.now(); changed = true; }
+  if ((playerId === 'tv' || isConsole) && (!game.tvSeen || Date.now() - game.tvSeen > 10000)) { game.tvSeen = Date.now(); changed = true; }
   if (changed) await saveGame(game);
 
   res.setHeader('Cache-Control', 'no-store');
+  if (isConsole) {
+    const view = redactState(game, null);
+    view.you = { id: viewer.id, name: viewer.name, isHost: true, console: true };
+    return res.json(view);
+  }
   res.json(redactState(game, playerId === 'tv' ? null : playerId));
 }
 

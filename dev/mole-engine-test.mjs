@@ -234,6 +234,22 @@ check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0]
 check(game.task.result.teamPts >= 539 && game.task.result.teamPts <= 540 && game.task.result.molePts === 600 - game.task.result.teamPts, `a point a second, 60 s of 600: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
 check(game.pots.team + game.pots.mole === 600, 'pots total the clock (600) after one task');
 
+// Host console: the handler serves the public view with host rights. Exercise the handler directly.
+{
+  const h = await import('../api/mole/_handlers.js');
+  const mk = (params) => ({ method: 'POST', body: params, headers: {}, query: {} });
+  const res = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; }, setHeader() {} }; return r; };
+  await lib.saveGame(game);
+  let r1 = res(); await h.state(mk({ code: game.code, playerId: host.id, token: host.token, console: true }), r1);
+  check(r1.code === 200 && r1.body.you && r1.body.you.console === true && r1.body.you.isHost === true, 'console: host rights');
+  check(r1.body.you.role == null && r1.body.you.task == null && r1.body.you.vote == null, 'console: no role, no cards, no vote');
+  check(JSON.stringify(r1.body).includes('"tvLive"') && !JSON.stringify(r1.body).includes('"clues"'), 'console: public view, no clues');
+  let r2 = res(); await h.state(mk({ code: game.code, playerId: innocent, token: game.players.find(p => p.id === innocent).token, console: true }), r2);
+  check(r2.code === 403, 'console: refused for a non-host');
+  let r3 = res(); await h.state(mk({ code: game.code, playerId: host.id, console: true }), r3);
+  check(r3.code === 403, 'console: refused without the host token');
+}
+
 // Reindeer
 lib.nextTask(game);
 check(game.task.type === 'reindeer', 'second task is reindeer');
