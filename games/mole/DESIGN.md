@@ -51,7 +51,7 @@ The Mole votes too and can push the room toward a wrong accusation.
 
 ## Tasks
 
-### 1. Name That Carol (6 minutes)
+### 1. Name That Carol (10 minutes)
 Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length, as a bar. Detectives submit. The Mole chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
 
 When the last note is in, the shared screen shows the empty slot strip (every slot the same width; slot lengths are never shown) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Mole alone sees a menu per clue: the true line plus two misleading ones that are only slightly off (one slot over, the direction flipped, or the same distance measured from a neighbouring tile), and taps the line they read. A misleading line shows up at the table as a contradiction or an orphaned slot, never as an obviously wrong clue.
