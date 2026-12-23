@@ -66,6 +66,20 @@ export function planTaskBots(game) {
   t.secret.botStep = -1;
 }
 
+// Carol: once the clues open, bots read theirs aloud, one every few seconds.
+export function planBotClueReading(game, t) {
+  const list = bots(game);
+  if (!list.length) return;
+  const now = Date.now();
+  t.secret.botQueue = t.secret.botQueue || [];
+  list.forEach((b, bi) => {
+    const mine = t.perPlayer[b.id] || {};
+    (mine.clues || []).forEach((c, i) => {
+      t.secret.botQueue.push({ at: now + 4000 + bi * 2000 + i * 8000 + rnd(0, 4000), bot: b.id, kind: 'say', text: pick(CLUE_LEAD) + c.text });
+    });
+  });
+}
+
 export function planBotVotes(game) {
   const list = bots(game);
   if (!list.length) { game.botVotes = []; return; }
@@ -86,7 +100,7 @@ export function runBots(game) {
   const now = Date.now();
   let changed = false;
 
-  if (game.status === 'playing' && game.state.phase === 'task' && game.task && game.task.status === 'active') {
+  if (game.status === 'playing' && game.state.phase === 'task' && game.task && game.task.status === 'active' && !game.task.pausedAt) {
     const t = game.task;
     for (const item of (t.secret.botQueue || [])) {
       if (item.done || item.at > now) continue;

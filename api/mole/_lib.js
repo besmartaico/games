@@ -8,7 +8,7 @@ import {
   TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, MAX_CAROL_PLAYS, FART, REINDEER,
   TELEPHONE_PROMPTS, TELEPHONE_DRAW_SECONDS, TELEPHONE_TEXT_SECONDS, SUSPECT_ATTRS, ADJECTIVES
 } from './_content.js';
-import { BOT_NAMES, planTaskBots, planBotVotes, runBots } from './_bots.js';
+import { BOT_NAMES, planTaskBots, planBotClueReading, planBotVotes, runBots } from './_bots.js';
 
 // ============ Storage ============
 // MOLE_MEMORY_STORE=1 swaps Supabase for an in-process Map (local dev and tests only).
@@ -268,7 +268,7 @@ function finishTask(game, solved, solution) {
   const t = game.task;
   // A point a second: every second used (penalties included) goes to the Mole,
   // every second left on the clock goes to the Team. A fail gives the Mole the whole clock.
-  const seconds = clamp(Math.round((Date.now() - t.startedAt) / 1000), 0, t.duration);
+  const seconds = clamp(Math.round(((t.pausedAt || Date.now()) - t.startedAt) / 1000), 0, t.duration);
   const teamPts = solved ? t.duration - seconds : 0;
   const molePts = t.duration - teamPts;
   game.pots.team += teamPts;
@@ -309,7 +309,7 @@ export function tickGame(game) {
 function tickClocks(game) {
   if (game.status !== 'playing' || game.state.phase !== 'task') return false;
   const t = game.task;
-  if (!t || t.status !== 'active') return false;
+  if (!t || t.status !== 'active' || t.pausedAt) return false;
   const now = Date.now();
   if (now > t.startedAt + t.duration * 1000) {
     finishTask(game, false, solutionFor(t));
@@ -369,7 +369,6 @@ function buildCarol(game, task) {
     submittedCount: 0,
     cluesOpen: false,
     tray: [],
-    clues: [],
     playsLeft: MAX_CAROL_PLAYS,
     lastPlay: null
   };
@@ -442,10 +441,21 @@ function openClues(game, t) {
   const clues = carolClues(trueSlots);
   for (const label of t.secret.sabotaged) clues[label] = falseCarolClue(label, trueSlots);
   t.secret.clues = clues;
-  t.pub.tray = shuffle(Object.keys(tiles)).map(l => ({ label: l, beats: tiles[l].beats }));
-  t.pub.clues = shuffle(Object.values(clues));
+  t.pub.tray = shuffle(Object.keys(tiles)).map(l => ({ label: l, beats: tiles[l].beats, midi: tiles[l].midi }));
   t.pub.cluesOpen = true;
-  pushLog(game, 'Every note is in. The clues are open.');
+  // Each player's clues stay on their own phone, to be read aloud. The Mole sees which of theirs is false.
+  for (const p of game.players) {
+    const mine = t.perPlayer[p.id];
+    mine.clues = t.secret.deal[p.id].map(s => {
+      const label = trueSlots[s.pos];
+      const c = { tile: label, text: clues[label] };
+      if (p.id === game.mole) c.lie = tiles[label].sab;
+      return c;
+    });
+    mine.notes.forEach(n => { const s = t.secret.deal[p.id].find(x => x.n === n.n); n.tile = trueSlots[s.pos]; });
+  }
+  pushLog(game, 'Every note is in. Read your clues aloud.');
+  planBotClueReading(game, t);
 }
 
 function slotWord(i) { return `slot ${i + 1}`; }
@@ -972,13 +982,38 @@ export function requireActive(game, type) {
   if (!t || game.state.phase !== 'task') throw new Error('No task running');
   if (t.type !== type) throw new Error('Wrong task');
   if (t.status !== 'active') throw new Error('Task is not active');
+  if (t.pausedAt) throw new Error('The clock is paused');
   return t;
+}
+
+// Host pause for rehearsals: the clock, the bots and every deadline stand still.
+export function pauseTask(game) {
+  const t = game.task;
+  if (!t || t.status !== 'active') throw new Error('No task running');
+  if (t.pausedAt) return { ok: true, paused: true };
+  t.pausedAt = Date.now();
+  pushLog(game, 'Clock paused by the host.');
+  return { ok: true, paused: true };
+}
+
+export function resumeTask(game) {
+  const t = game.task;
+  if (!t || t.status !== 'active' || !t.pausedAt) return { ok: true, paused: false };
+  const delta = Date.now() - t.pausedAt;
+  t.startedAt += delta;
+  if (t.pub && t.pub.stepDeadline) t.pub.stepDeadline += delta;
+  for (const item of (t.secret.botQueue || [])) if (!item.done) item.at += delta;
+  if (t.secret.botActAt) t.secret.botActAt += delta;
+  t.pausedAt = null;
+  pushLog(game, `Clock resumed after ${Math.round(delta / 1000)} s.`);
+  return { ok: true, paused: false };
 }
 
 export const WRONG_GUESS_PENALTY = 30;
 
 export function submitAnswer(game, payload) {
   const t = game.task;
+  if (t && t.pausedAt) throw new Error('The clock is paused');
   if (!t || t.status !== 'active') throw new Error('Task is not active');
   let solved = false;
   if (t.type === 'carol') {
@@ -1078,7 +1113,7 @@ export function redactState(game, viewerId) {
   if (t) {
     task = {
       type: t.type, title: t.title, brief: t.brief, status: t.status,
-      duration: t.duration, startedAt: t.startedAt, triesLeft: t.triesLeft, penalty: t.penalty || 0,
+      duration: t.duration, startedAt: t.startedAt, pausedAt: t.pausedAt || null, triesLeft: t.triesLeft, penalty: t.penalty || 0,
       lastWrong: t.lastWrong || null,
       board: t.board, pub: t.pub, result: t.status === 'result' ? t.result : null
     };

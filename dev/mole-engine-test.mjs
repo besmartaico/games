@@ -99,10 +99,23 @@ for (const p of game.players) {
   if (p.id === mole) lib.submitNotes(game, p.id, { 1: 'off', 2: 'fart', 3: 'true' });
   else lib.submitNotes(game, p.id, { 1: 'fart' }); // innocents cannot sabotage; ignored
 }
-check(!game.task.pub.cluesOpen && game.task.pub.clues.length === 0, 'clues closed until every note is in');
+check(!game.task.pub.cluesOpen && game.task.pub.tray.length === 0 && !lib.redactState(game, innocent).you.task.clues, 'tiles and clues held back until every note is in');
 lib.submitNotes(game, host.id, host.id === mole ? { 1: 'off', 2: 'fart', 3: 'true' } : {});
 check(game.task.pub.submittedCount === N && game.task.pub.cluesOpen, 'last note in opens the clues');
-check(game.task.pub.tray.length === N && game.task.pub.clues.length === N, 'one tile and one clue per note');
+check(game.task.pub.tray.length === N && game.task.pub.tray.every(x => typeof x.midi === 'number'), 'one tile per note, each with a pitch anyone may tap to hear');
+check(!('clues' in game.task.pub), 'clues are not on the shared screen');
+{
+  let total = 0, own = true;
+  for (const p of game.players) {
+    const v = lib.redactState(game, p.id).you.task;
+    total += v.clues.length;
+    const mine = new Set(v.notes.map(n => n.tile));
+    if (!v.clues.every(c => mine.has(c.tile) && c.text.includes('Tile ' + c.tile))) own = false;
+    if (p.id === mole) check(v.clues.filter(c => c.lie).length === game.task.secret.sabotaged.length, 'the Mole sees which of their clues are false');
+    else check(!v.clues.some(c => 'lie' in c), `${p.name} (innocent) is never told a clue is false`);
+  }
+  check(total === N && own, 'each player privately holds exactly the clues for their own notes');
+}
 lib.submitNotes(game, innocent, {});
 check(game.task.pub.submittedCount === N, 'submitting again changes nothing');
 const sab = game.task.secret.sabotaged;
@@ -110,7 +123,7 @@ const moleNotes = game.task.perPlayer[mole].notes.length;
 check(sab.length === Math.min(2, moleNotes), `mole sabotaged ${sab.length} notes`);
 const moleLetters = [...new Set(game.players.find(p => p.id === mole).name.toUpperCase().replace(/[^A-Z]/g, ''))].slice(0, 3);
 check(sab.every((l, i) => l === moleLetters[i]), `sabotaged tiles carry the mole's name letters in order (${sab.join(',')} for ${moleLetters.join('')})`);
-check(game.task.pub.tray.every(tile => tile.midi == null) && !/"midi"/.test(JSON.stringify(lib.redactState(game, innocent).task.pub.tray)), 'tray tiles show no pitch');
+check(game.task.pub.tray.every(x => !('pid' in x) && !('slot' in x) && !('sab' in x)), 'tray tiles carry no owner, slot or sabotage flag (pitch is audible by design)');
 const innocentView = lib.redactState(game, innocent);
 check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden before result');
 // The honest clue set resolves the true order by chaining from the anchors.
@@ -161,13 +174,31 @@ check(r.solved === false && r.penalty === 30 && game.task.triesLeft == null && g
 const startBefore = game.task.startedAt;
 r = lib.submitAnswer(game, { answer: 'Baby Shark Remix' });
 check(r.solved === false && game.task.penalty === 60 && startBefore - game.task.startedAt === 30000, 'second wrong guess costs another 30 s');
-game.task.startedAt = Date.now() - 60 * 1000; // pretend 60s elapsed of 360 (penalties included)
+// Pause: nothing moves, nothing can be answered, and the clock picks up where it left off.
+{
+  const D = game.task.duration;
+  check(D === 600, 'carol clock is ten minutes');
+  lib.pauseTask(game);
+  check(!!game.task.pausedAt && lib.redactState(game, innocent).task.pausedAt, 'host pause is visible to every view');
+  let threw = false; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { threw = true; }
+  check(threw && game.task.status === 'active', 'no answers while paused');
+  threw = false; try { lib.playBoard(game); } catch (e) { threw = true; }
+  check(threw, 'no plays while paused');
+  const before = game.task.startedAt;
+  game.task.startedAt = Date.now() - (D + 100) * 1000; game.task.pausedAt = Date.now() - 50 * 1000;
+  check(lib.tickGame(game) === false && game.task.status === 'active', 'a paused clock never expires');
+  lib.resumeTask(game);
+  const left = game.task.startedAt + D * 1000 - Date.now();
+  check(!game.task.pausedAt && left < -49000 && left > -52000, 'resume shifts the start by the paused time');
+  game.task.startedAt = before;
+}
+game.task.startedAt = Date.now() - 60 * 1000; // pretend 60s elapsed (penalties included)
 r = lib.submitAnswer(game, { answer: carolTitle });
 check(r.solved === true && game.task.status === 'result', 'right answer solves');
 check(game.task.result.solution.tampered === sab.length && !JSON.stringify(lib.redactState(game, innocent)).includes('"sabotaged"'), 'result says how many notes were tampered with, not which');
 check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length, 'carol tell recorded');
-check(game.task.result.teamPts >= 299 && game.task.result.teamPts <= 300 && game.task.result.molePts === 360 - game.task.result.teamPts, `a point a second, 60 s of 360: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
-check(game.pots.team + game.pots.mole === 360, 'pots total the clock (360) after one task');
+check(game.task.result.teamPts >= 539 && game.task.result.teamPts <= 540 && game.task.result.molePts === 600 - game.task.result.teamPts, `a point a second, 60 s of 600: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
+check(game.pots.team + game.pots.mole === 600, 'pots total the clock (600) after one task');
 
 // Reindeer
 lib.nextTask(game);
@@ -231,7 +262,7 @@ leakCheck('suspect');
   const wrongs = [0, 1, 2, 3, 4, 5].filter(i => i !== culprit);
   lib.submitAnswer(game, { suspect: wrongs[0] });
   r = lib.submitAnswer(game, { suspect: wrongs[1] });
-  check(r.failed === true && game.task.result.molePts === 360 && game.task.result.teamPts === 0, 'two wrong picks fails the task, mole takes the whole clock (360)');
+  check(r.failed === true && game.task.result.molePts === game.task.duration && game.task.result.teamPts === 0, `two wrong picks fails the task, mole takes the whole clock (${game.task.duration})`);
 }
 
 // Telephone
@@ -276,7 +307,8 @@ leakCheck('telephone');
   lib.addPlayer(g2, 'A'); lib.addPlayer(g2, 'B');
   lib.startGame(g2); lib.beginTasks(g2); lib.beginTask(g2);
   g2.task.startedAt = Date.now() - 400 * 1000;
-  check(lib.tickGame(g2) === true && g2.task.status === 'result' && g2.pots.mole === 360 && g2.pots.team === 0, 'clock expiry fails the task: mole takes the whole clock');
+  g2.task.startedAt = Date.now() - 700 * 1000;
+  check(lib.tickGame(g2) === true && g2.task.status === 'result' && g2.pots.mole === 600 && g2.pots.team === 0, 'clock expiry fails the task: mole takes the whole clock');
   // Telephone step timeout
   g2.task.status = 'result'; lib.nextTask(g2); // reindeer
   g2.task.status = 'result'; lib.nextTask(g2); // suspect
@@ -351,7 +383,12 @@ console.log('\n== Bot play-through ==');
   check((gb.chat || []).length === 4, 'each bot said its notes are in');
   check(!gb.task.pub.cluesOpen, 'clues still closed');
   lib.submitNotes(gb, h.id, {});
-  check(gb.task.pub.cluesOpen && gb.task.pub.clues.length === gb.task.pub.total, 'host submits, clues open');
+  check(gb.task.pub.cluesOpen && gb.task.pub.tray.length === gb.task.pub.total, 'host submits, tiles come out');
+  const chatBefore = (gb.chat || []).length;
+  tick(60 * 1000);
+  const botClueCount = gb.players.filter(p => p.bot).reduce((n, p) => n + gb.task.perPlayer[p.id].clues.length, 0);
+  check((gb.chat || []).length === chatBefore + botClueCount, `bots read every one of their clues aloud (${botClueCount})`);
+  check(gb.chat.slice(chatBefore).every(c => /Tile [A-Z]/.test(c.text)), 'what the bots read are the clue texts');
   const hv = lib.redactState(gb, h.id);
   check(!/botQueue|"lied"|botActAt|trueSlots|"deal"/.test(JSON.stringify(hv)), 'bot plans and secrets never reach a client view');
   gb.task.board.slots = [...gb.task.secret.trueSlots]; lib.playBoard(gb);

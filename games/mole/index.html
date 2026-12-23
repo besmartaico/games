@@ -174,27 +174,37 @@
     .log { font-size: 12px; color: var(--faint); max-height: 90px; overflow: auto; }
     .chat { display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow: auto; }
     .seat { font-size: 11px; opacity: 0.65; margin-right: 3px; }
-    .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
-    .strip .tile-slot { position: relative; border: 1px dashed #3a4b5a; border-radius: 10px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f1a24; cursor: pointer; }
-    .strip .tile-slot.long { min-height: 64px; border-style: solid; }
-    .strip .tile-slot .n { position: absolute; top: 3px; left: 6px; font-size: 10px; color: var(--faint); }
-    .strip .tile-slot .len { position: absolute; bottom: 3px; right: 6px; font-size: 9px; color: var(--faint); letter-spacing: 0.05em; }
-    .strip .tile-slot .lb { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--gold); }
-    .strip .tile-slot.filled { border-color: var(--gold); background: #1b2230; }
-    .strip .tile-slot.target { border-color: var(--team); box-shadow: 0 0 0 2px #2bb67333; }
+    .board { position: relative; }
+    .strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+    .strip .tile-slot { position: relative; height: 46px; border: 1px dashed #3a4b5a; border-radius: 10px; background: #0f1a24; box-sizing: border-box; flex: none; }
+    .strip .tile-slot .n { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--faint); }
+    .strip .tile-slot .nbar { position: absolute; left: 6px; right: 6px; bottom: 7px; height: 8px; border-radius: 4px; border: 1px dashed #3a4b5a; }
+    .strip .tile-slot.over { border-color: var(--team); box-shadow: 0 0 0 2px #2bb67333; }
     .strip .tile-slot.playing { background: #2b3b1f; }
-    .tray { display: flex; flex-wrap: wrap; gap: 8px; }
-    .tray .tile { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 48px; text-align: center; background: #15202b; cursor: pointer; }
-    .tray .tile .lb { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--gold); line-height: 1; }
-    .tray .tile .len { font-size: 9px; color: var(--faint); letter-spacing: 0.05em; }
-    .tray .tile.selected { border-color: var(--team); background: #0d2a36; }
+    .bench { position: relative; height: 230px; margin-top: 10px; border: 1px dashed #2a3845; border-radius: 12px; background: repeating-linear-gradient(0deg, transparent 0 23px, #16222c 23px 24px); overflow: hidden; }
+    .bench .hint { position: absolute; right: 10px; bottom: 6px; font-size: 11px; color: var(--faint); pointer-events: none; }
+    .tiles .tile { position: absolute; height: 46px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: #15202b; cursor: pointer; user-select: none; -webkit-user-select: none; transition: left .14s, top .14s; z-index: 2; }
+    .tiles .tile.draggable { touch-action: none; cursor: grab; }
+    .tiles .tile.dragging { transition: none; z-index: 5; cursor: grabbing; box-shadow: 0 8px 20px #0008; border-color: var(--team); }
+    .tiles .tile.placed { border-color: var(--gold); background: #1b2230; }
+    .tiles .tile .lb { position: absolute; top: 3px; left: 7px; font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--gold); line-height: 1; }
+    .tiles .tile .nbar { position: absolute; left: 6px; right: 6px; bottom: 7px; height: 8px; border-radius: 4px; background: var(--team); opacity: 0.85; }
+    .tiles .tile.playing { background: #2b3b1f; }
+    .nbar.inline { display: inline-block; height: 8px; border-radius: 4px; background: var(--team); vertical-align: middle; }
+    .floatbar { position: fixed; top: 8px; left: 50%; transform: translate(-50%, -140%); z-index: 15; display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 999px; background: #0f1a24ee; border: 1px solid var(--border); box-shadow: 0 6px 20px #0008; transition: transform .2s; }
+    .floatbar.show { transform: translate(-50%, 0); }
+    .floatbar .clock { font-size: 28px; min-width: 0; }
+    .floatbar .tn { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+    .clock.paused { color: var(--gold); }
+    .pause-lbl { font-size: 11px; letter-spacing: 0.2em; color: var(--gold); text-align: right; }
+    .hdr .clockcol { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
     .clue-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
     .clue-list label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.35; cursor: pointer; }
     .clue-list label.done { opacity: 0.4; text-decoration: line-through; }
     .clue-list input { margin-top: 3px; }
     .clue .opt.read { outline: 2px solid var(--gold); }
     .note-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #15202b; }
-    .note-card .len { font-size: 11px; color: var(--faint); letter-spacing: 0.06em; }
+    .note-card .nbar { margin-left: 10px; }
     .sound-btn { position: fixed; top: 10px; right: 10px; z-index: 20; }
     .chat .line { font-size: 14px; line-height: 1.35; }
     .chat .line b { color: var(--gold); font-weight: 700; }
@@ -221,7 +231,7 @@
     const ui = {
       roleShown: false, chip: null, sketch: {}, revealed: false, suspectPick: null, optionPick: null,
       board: null, boardTask: -1, sketchTask: -1,
-      slots: null, slotsTask: -1, tile: null, noteChoice: {}, clueTicks: {}, playedId: null, soundOn: false,
+      slots: null, slotsTask: -1, tile: null, bench: {}, drag: null, noteChoice: {}, clueTicks: {}, playedId: null, soundOn: false,
       drawStep: -1, drawColor: '#111111', drawWidth: 5, lastPlayedNote: null, telePrompted: false
     };
     const audio = { ctx: null };
@@ -315,9 +325,10 @@
     // ===== Render =====
     function renderKey(g) {
       return JSON.stringify([g.status, g.state, g.taskIdx, g.task, g.pots, g.players, g.you, g.voted, g.outcome, g.votes, g.mole, g.chat,
-        ui.roleShown, ui.chip, ui.board, ui.sketch, ui.revealed, ui.suspectPick, ui.optionPick, ui.drawColor, ui.slots, ui.tile, ui.noteChoice, ui.clueTicks, ui.soundOn]);
+        ui.roleShown, ui.chip, ui.board, ui.sketch, ui.revealed, ui.suspectPick, ui.optionPick, ui.drawColor, ui.slots, ui.bench, ui.noteChoice, ui.clueTicks, ui.soundOn]);
     }
     function render(force) {
+      if (ui.drag) return; // never rebuild the page under a finger that is dragging a tile
       const app = document.getElementById('app');
       if (!state.session) { setDraw(false); return renderWelcome(app); }
       if (!state.game) { app.innerHTML = '<div class="center" style="padding:40px"><h2>Connecting...</h2></div>'; return; }
@@ -487,13 +498,14 @@
       const t = g.task;
       const total = g.pots.team + g.pots.mole || 1;
       const pct = Math.round(100 * g.pots.team / total);
+      const paused = !!t.pausedAt;
       const clock = t.status === 'active'
-        ? `<div class="clock" data-end="${t.startedAt + t.duration * 1000}">--:--</div>`
+        ? `<div class="clock ${paused ? 'paused' : ''}" data-end="${t.startedAt + t.duration * 1000}">--:--</div>${paused ? '<div class="pause-lbl">PAUSED</div>' : ''}`
         : `<div class="clock muted">${fmt(t.duration)}</div>`;
-      return `<div class="panel">
+      return `<div class="panel" id="hdr">
         <div class="hdr">
           <div><div class="task-num">Task ${g.taskIdx + 1} of ${g.taskCount}</div><div class="task-name">${esc(t.title)}</div></div>
-          ${clock}
+          <div class="clockcol">${clock}${pauseBtn(g)}</div>
         </div>
         <div class="pots">
           <div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div>
@@ -502,18 +514,39 @@
         <div class="potbar"><div style="width:${g.pots.team + g.pots.mole ? pct : 50}%"></div></div>
       </div>`;
     }
+    // Host-only rehearsal control: freezes the clock, the bots and every deadline on the server.
+    function pauseBtn(g) {
+      const t = g.task;
+      if (TV || !isHost(g) || !t || t.status !== 'active') return '';
+      return t.pausedAt
+        ? `<button class="small primary" onclick="doAction('resume')">▶ Resume</button>`
+        : `<button class="small" onclick="doAction('pause')">⏸ Pause</button>`;
+    }
+    function floatbarHtml(g) {
+      const t = g.task; if (!t || t.status !== 'active') return '';
+      return `<div class="floatbar" id="floatbar"><span class="tn">Task ${g.taskIdx + 1}</span><span class="clock ${t.pausedAt ? 'paused' : ''}" data-end="${t.startedAt + t.duration * 1000}">--:--</span>${pauseBtn(g)}</div>`;
+    }
+    function watchHeader() {
+      const h = document.getElementById('hdr'), fb = document.getElementById('floatbar');
+      if (ui.hdrObs) { ui.hdrObs.disconnect(); ui.hdrObs = null; }
+      if (!h || !fb) return;
+      ui.hdrObs = new IntersectionObserver(([en]) => fb.classList.toggle('show', !en.isIntersecting), { threshold: 0 });
+      ui.hdrObs.observe(h);
+    }
     function fmt(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
     function updateClocks() {
+      const task = state.game && state.game.task;
+      const cur = task && task.pausedAt ? task.pausedAt : now(); // a paused clock stands at the moment it was paused
       document.querySelectorAll('.clock[data-end]').forEach(el => {
-        const left = (Number(el.dataset.end) - now()) / 1000;
+        const left = (Number(el.dataset.end) - cur) / 1000;
         el.textContent = fmt(left);
         const total = state.game && state.game.task ? state.game.task.duration : 1;
         el.classList.toggle('warn', left < total / 2);
       });
       document.querySelectorAll('[data-step-end]').forEach(el => {
-        const left = Math.max(0, (Number(el.dataset.stepEnd) - now()) / 1000);
+        const left = Math.max(0, (Number(el.dataset.stepEnd) - cur) / 1000);
         el.textContent = Math.ceil(left) + 's';
-        if (left <= 0.3 && el.dataset.auto === '1' && !el.dataset.fired) { el.dataset.fired = '1'; teleAutoSubmit(); }
+        if (left <= 0.3 && !(task && task.pausedAt) && el.dataset.auto === '1' && !el.dataset.fired) { el.dataset.fired = '1'; teleAutoSubmit(); }
       });
     }
     setInterval(updateClocks, 400);
@@ -524,7 +557,7 @@
       if (t.status === 'brief') body = briefHtml(g);
       else if (t.status === 'active') body = activeHtml(g);
       else body = resultHtml(g);
-      app.innerHTML = `<div class="stack">${headerHtml(g)}${body}${t.status === 'brief' ? '' : chatHtml(g)}</div>`;
+      app.innerHTML = `<div class="stack">${headerHtml(g)}${body}${t.status === 'brief' ? '' : chatHtml(g)}</div>${floatbarHtml(g)}`;
       afterRender(g);
     }
     function chatHtml(g) {
@@ -614,7 +647,9 @@
     function enableSound() { ctx(); ui.soundOn = true; const b = document.getElementById('sound-btn'); if (b) b.remove(); toast('Sound on'); }
 
     // ===== Task: Carol =====
-    const lenWord = (b) => b >= 2 ? 'LONG' : b >= 1.5 ? 'LONGISH' : b <= 0.5 ? 'QUICK' : 'SHORT';
+    // A note's length is its width: the tile is the bar.
+    const tileW = (b) => Math.round(26 + b * 18);
+    const barHtml = (b) => `<span class="nbar inline" style="width:${tileW(b) - 12}px"></span>`;
     function carolHtml(g) {
       const t = g.task, pub = t.pub, host = isHost(g);
       const yt = g.you && g.you.task;
@@ -622,53 +657,133 @@
       if (yt && yt.notes) {
         const allIn = yt.notes.every(n => n.submitted);
         const isMole = !!yt.options;
-        priv = `<div class="panel private"><h3>Your notes (private)</h3>
-          <p class="small" style="margin-bottom:10px">${isMole
-            ? 'Nobody can hear these, including you. For each note choose the true note or a sabotage. A sabotaged note plays wrong AND comes with a false clue. Every sabotage leaves a trace.'
-            : 'Nobody can hear these, including you. Submit them. Once every note is in, a clue for each note appears on every phone.'}</p>
-          <div class="stack" style="gap:8px">${yt.notes.map(n => `
-            <div class="note-card"><div class="row"><b>Note ${n.n}</b><span class="len">${lenWord(n.beats)}</span><span class="grow"></span>${n.submitted ? '<span class="small">✓ sent</span>' : ''}</div>
-              ${isMole && !n.submitted ? `<div class="opts" style="margin-top:8px">${yt.options.map(o => `<button class="chip small ${(ui.noteChoice[n.n] || 'true') === o.id ? 'selected' : ''}" onclick="ui.noteChoice[${n.n}]='${o.id}';render(true)">${esc(o.label)}</button>`).join('')}</div>` : ''}
-            </div>`).join('')}</div>
-          ${allIn ? '' : `<button class="primary wide" style="margin-top:10px" onclick="submitNotes()">Submit my notes</button>`}
-        </div>`;
+        if (!pub.cluesOpen) {
+          priv = `<div class="panel private"><h3>Your notes (private)</h3>
+            <p class="small" style="margin-bottom:10px">${isMole
+              ? 'Nobody can hear these, including you. For each note choose the true note or a sabotage. A sabotaged note plays wrong AND comes with a false clue. Every sabotage leaves a trace.'
+              : 'Nobody can hear these, including you. Submit them. Once every note is in, you get a private clue for each of your notes to read aloud.'}</p>
+            <div class="stack" style="gap:8px">${yt.notes.map(n => `
+              <div class="note-card"><div class="row"><b>Note ${n.n}</b>${barHtml(n.beats)}<span class="grow"></span>${n.submitted ? '<span class="small">✓ sent</span>' : ''}</div>
+                ${isMole && !n.submitted ? `<div class="opts" style="margin-top:8px">${yt.options.map(o => `<button class="chip small ${(ui.noteChoice[n.n] || 'true') === o.id ? 'selected' : ''}" onclick="ui.noteChoice[${n.n}]='${o.id}';render(true)">${esc(o.label)}</button>`).join('')}</div>` : ''}
+              </div>`).join('')}</div>
+            ${allIn ? '' : `<button class="primary wide" style="margin-top:10px" onclick="submitNotes()">Submit my notes</button>`}
+          </div>`;
+        } else if (yt.clues) {
+          const ticks = ui.clueTicks[g.taskIdx] || (ui.clueTicks[g.taskIdx] = {});
+          priv = `<div class="panel private"><h3>Your clues (private)</h3>
+            <p class="small" style="margin-bottom:8px">${isMole
+              ? 'Read these aloud. The ones marked false came with your sabotaged notes: read them with a straight face.'
+              : 'Read these aloud. Nobody else can see them. Tick each one once the table has it.'}</p>
+            <div class="clue-list">${yt.clues.map((c, i) => `<label class="${ticks[i] ? 'done' : ''}"><input type="checkbox" ${ticks[i] ? 'checked' : ''} onchange="ui.clueTicks[${g.taskIdx}][${i}]=this.checked;render(true)"><span>${c.lie ? '<span class="tag false">false</span> ' : ''}${esc(c.text)}</span></label>`).join('')}</div>
+          </div>`;
+        }
       }
       if (!pub.cluesOpen) {
         return priv + `<div class="panel shared"><h3>Shared screen</h3>
-          <p><b>${pub.submittedCount} of ${pub.total} notes in.</b> The clues unlock when the last note lands.</p>
-          <div class="strip" style="margin-top:10px">${pub.beats.map((b, i) => `<div class="tile-slot ${b >= 2 ? 'long' : ''}"><span class="n">${i + 1}</span><span class="len">${lenWord(b)}</span></div>`).join('')}</div>
-          <p class="small" style="margin-top:8px">${pub.total} slots. Long notes have solid borders.</p></div>`;
+          <p><b>${pub.submittedCount} of ${pub.total} notes in.</b> The tiles appear when the last note lands.</p>
+          <div class="strip" style="margin-top:10px">${pub.beats.map((b, i) => `<div class="tile-slot" style="width:${tileW(b)}px"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>
+          <p class="small" style="margin-top:8px">${pub.total} slots. A slot's width is the length of the note that belongs there.</p></div>`;
       }
-      // Clues open: tiles, slots, plays, guess.
-      if (host && ui.slotsTask !== g.taskIdx) { ui.slots = [...((t.board && t.board.slots) || new Array(pub.total).fill(null))]; ui.slotsTask = g.taskIdx; ui.tile = null; }
+      // Tiles are out: the host drags them around the workbench and into the slots; anyone can tap a tile to hear it.
+      if (host && ui.slotsTask !== g.taskIdx) {
+        ui.slots = [...((t.board && t.board.slots) || new Array(pub.total).fill(null))];
+        ui.bench = { ...((t.board && t.board.bench) || {}) };
+        ui.slotsTask = g.taskIdx;
+      }
       const slots = host ? ui.slots : ((t.board && t.board.slots) || new Array(pub.total).fill(null));
       const placed = new Set(slots.filter(Boolean));
-      const tray = pub.tray.filter(x => !placed.has(x.label));
-      const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot ${pub.beats[i] >= 2 ? 'long' : ''} ${l ? 'filled' : ''} ${host && ui.tile && !l ? 'target' : ''}" ${host ? `onclick="carolSlotTap(${i})"` : ''}><span class="n">${i + 1}</span>${l ? `<span class="lb">${esc(l)}</span>` : ''}<span class="len">${lenWord(pub.beats[i])}</span></div>`).join('')}</div>`;
-      const trayHtml = `<div class="tray" style="margin-top:10px">${tray.map(x => `<div class="tile ${ui.tile === x.label ? 'selected' : ''}" ${host ? `onclick="carolTileTap('${x.label}')"` : ''}><div class="lb">${esc(x.label)}</div><div class="len">${lenWord(x.beats)}</div></div>`).join('') || '<span class="small muted">All tiles placed.</span>'}</div>`;
+      const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot" data-i="${i}" style="width:${tileW(pub.beats[i])}px"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
       const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
-        ${strip}
-        ${trayHtml}
-        ${host ? `<p class="small" style="margin-top:8px">Tap a tile, then a slot. Tap a placed tile to take it back.</p>
+        <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
+        ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody.</p>
           <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')" ${pub.playsLeft > 0 ? '' : 'disabled'}>▶ Play the melody <span class="small">(${pub.playsLeft} left)</span></button></div>
           <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="Name the carol..." onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()">Guess</button></div>${triesHtml(t)}`
-          : `<p class="small" style="margin-top:8px">The host places the tiles and plays the melody from here. ${pub.playsLeft} plays left. ${triesHtml(t)}</p>`}
-        ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the melody.</p>` : ''}
+          : `<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${pub.playsLeft} plays left. ${triesHtml(t)}</p>`}
+        ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
       </div>`;
-      const ticks = ui.clueTicks[g.taskIdx] || (ui.clueTicks[g.taskIdx] = {});
-      const clues = `<div class="panel"><h3>The clues · one per note</h3>
-        <p class="small" style="margin-bottom:8px">Nobody is told who held which note. Tick the ones you have used.</p>
-        <div class="clue-list">${pub.clues.map((c, i) => `<label class="${ticks[i] ? 'done' : ''}"><input type="checkbox" ${ticks[i] ? 'checked' : ''} onchange="ui.clueTicks[${g.taskIdx}][${i}]=this.checked;render(true)"><span>${esc(c)}</span></label>`).join('')}</div></div>`;
-      return priv + shared + clues;
+      return priv + shared;
     }
     async function submitNotes() { try { await doAction('submitNotes', { choices: ui.noteChoice }); ui.noteChoice = {}; } catch (e) {} }
-    function carolTileTap(label) { ui.tile = ui.tile === label ? null : label; render(true); }
-    function carolSlotTap(i) {
-      const slots = [...ui.slots];
-      if (slots[i]) { slots[i] = null; }
-      else if (ui.tile) { slots[i] = ui.tile; ui.tile = null; }
-      else return;
-      ui.slots = slots; render(true); syncBoard({ slots });
+
+    // Default workbench spots: a loose grid in tray order, the same on every screen until the host moves things.
+    function defaultSpot(i, n) {
+      const cols = Math.min(6, Math.max(4, Math.ceil(n / 3)));
+      const rows = Math.max(1, Math.ceil(n / cols));
+      return { x: rows > 0 ? (i % cols) / Math.max(1, cols - 1) : 0, y: rows > 1 ? Math.floor(i / cols) / (rows - 1) : 0.5 };
+    }
+    function layoutTiles(g) {
+      const board = document.getElementById('board'); if (!board) return;
+      const t = g.task, pub = t.pub, host = isHost(g);
+      const slots = host ? ui.slots : ((t.board && t.board.slots) || []);
+      const bench = host ? ui.bench : ((t.board && t.board.bench) || {});
+      const be = document.getElementById('bench'); const slotEls = board.querySelectorAll('.tile-slot');
+      const bw = be.clientWidth, bh = be.clientHeight;
+      board.querySelectorAll('.tiles .tile').forEach(el => {
+        if (ui.drag && ui.drag.el === el) return;
+        const label = el.dataset.label; const si = slots.indexOf(label);
+        let left, top;
+        if (si >= 0 && slotEls[si]) { left = slotEls[si].offsetLeft; top = slotEls[si].offsetTop; }
+        else {
+          const sp = bench[label] || defaultSpot(pub.tray.findIndex(x => x.label === label), pub.tray.length);
+          left = be.offsetLeft + 8 + sp.x * Math.max(0, bw - 16 - el.offsetWidth);
+          top = be.offsetTop + 8 + sp.y * Math.max(0, bh - 16 - el.offsetHeight);
+        }
+        el.style.left = left + 'px'; el.style.top = top + 'px';
+      });
+    }
+    function playTile(label) {
+      const g = state.game; const x = g && g.task && g.task.pub.tray.find(z => z.label === label); if (!x) return;
+      playNote(x.midi, x.beats);
+      const el = document.querySelector(`.tiles .tile[data-label="${label}"]`);
+      if (el) { el.classList.add('playing'); setTimeout(() => el.classList.remove('playing'), Math.max(200, x.beats * BEAT * 1000)); }
+    }
+    function tileDown(e, label) {
+      const el = e.currentTarget;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      ui.drag = { label, el, sx: e.clientX, sy: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, moved: false, can: isHost(state.game) };
+      e.preventDefault();
+    }
+    function tileMove(e) {
+      const d = ui.drag; if (!d || !d.can) return;
+      const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (!d.moved && Math.hypot(dx, dy) > 6) { d.moved = true; d.el.classList.add('dragging'); }
+      if (!d.moved) return;
+      d.el.style.left = (d.ox + dx) + 'px'; d.el.style.top = (d.oy + dy) + 'px';
+      const over = slotUnder(e, d.el);
+      document.querySelectorAll('.tile-slot.over').forEach(s => s.classList.remove('over'));
+      if (over) over.classList.add('over');
+    }
+    function slotUnder(e, el) {
+      el.style.pointerEvents = 'none';
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      el.style.pointerEvents = '';
+      return under && under.closest ? under.closest('.tile-slot') : null;
+    }
+    function tileCancel(e) { const d = ui.drag; if (!d) return; ui.drag = null; d.el.classList.remove('dragging'); render(true); }
+    function tileUp(e) {
+      const d = ui.drag; if (!d) return;
+      ui.drag = null; d.el.classList.remove('dragging');
+      document.querySelectorAll('.tile-slot.over').forEach(s => s.classList.remove('over'));
+      if (!d.moved) { playTile(d.label); return; }
+      const slots = [...ui.slots], bench = { ...ui.bench };
+      const from = slots.indexOf(d.label); if (from >= 0) slots[from] = null;
+      const slotEl = slotUnder(e, d.el);
+      const be = document.getElementById('bench');
+      if (slotEl) {
+        const i = Number(slotEl.dataset.i);
+        const occupant = slots[i];
+        if (occupant && occupant !== d.label) {
+          if (from >= 0) slots[from] = occupant;                       // swap
+          else bench[occupant] = bench[d.label] || { x: 0.5, y: 0.5 }; // bump it to where the dragged tile was
+        }
+        slots[i] = d.label; delete bench[d.label];
+      } else {
+        const x = (d.el.offsetLeft - be.offsetLeft - 8) / Math.max(1, be.clientWidth - 16 - d.el.offsetWidth);
+        const y = (d.el.offsetTop - be.offsetTop - 8) / Math.max(1, be.clientHeight - 16 - d.el.offsetHeight);
+        bench[d.label] = { x: +Math.min(1, Math.max(0, x)).toFixed(3), y: +Math.min(1, Math.max(0, y)).toFixed(3) };
+      }
+      ui.slots = slots; ui.bench = bench; render(true); syncBoard({ slots, bench });
     }
     async function answerCarol() {
       const el = document.getElementById('answer-input'); const answer = (el.value || '').trim(); if (!answer) return;
@@ -878,6 +993,7 @@
       return o.toDataURL('image/png');
     }
     function afterRender(g) {
+      layoutTiles(g); watchHeader();
       const t = g.task;
       const myDraw = t && t.type === 'telephone' && t.status === 'active' && g.you && g.you.task && g.you.task.yourTurn && t.pub.stepKind === 'draw';
       if (myDraw) ensureDrawPad(t.pub.stepIdx); else setDraw(false);
