@@ -18,7 +18,7 @@ export const TASK_META = {
   },
   suspect: {
     title: 'Sketch the Suspect',
-    duration: 600,
+    duration: 480,
     brief: 'Someone stole the last present and is standing in a line of ten. Each phone holds witness statements that rule faces out: what the thief does not wear, who they match, who stood beside them. Read yours aloud, cross faces off together, and the host accuses one. Every wrong accusation costs 30 seconds.'
   },
   telephone: {

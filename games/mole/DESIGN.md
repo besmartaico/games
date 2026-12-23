@@ -77,7 +77,7 @@ puzzle without breaking it, so the table ends up with several candidate
 lineups and has to spend checks. The Mole taps the line they read. They can
 also simply read slowly, or not at all.
 
-### 3. Sketch the Suspect (10 minutes)
+### 3. Sketch the Suspect (8 minutes)
 A line of ten faces is on the shared screen from the start, numbered 1 to 10.
 One is the thief; another is a twin that differs from the thief in exactly one
 feature. Each phone holds witness statements, two or so per player, and none
