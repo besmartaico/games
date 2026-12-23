@@ -176,6 +176,9 @@
     .log { font-size: 12px; color: var(--faint); max-height: 90px; overflow: auto; }
     .chat { display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow: auto; }
     .seat { font-size: 11px; opacity: 0.65; margin-right: 3px; }
+    .seated { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .seated .players { gap: 6px; }
+    .seated .player { font-size: 12px; padding: 3px 8px; }
     .board { position: relative; }
     .strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
     .strip .tile-slot { position: relative; height: 46px; border: 1px dashed #3a4b5a; border-radius: 10px; background: #0f1a24; box-sizing: border-box; flex: none; }
@@ -540,6 +543,7 @@
           <div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div>
         </div>
         <div class="potbar"><div style="width:${g.pots.team + g.pots.mole ? pct : 50}%"></div></div>
+        <div class="seated">${playersHtml(g)}</div>
       </div>`;
     }
     // Host-only rehearsal control: freezes the clock, the bots and every deadline on the server.
