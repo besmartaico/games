@@ -811,11 +811,16 @@
       const slots = boardSlots(g, 9);
       const placed = new Set(slots.filter(Boolean));
       const clues = g.you && g.you.task && g.you.task.clues;
-      const priv = clues ? `<div class="panel private"><h3>Your facts (private)</h3>
-        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read ONE line from each box aloud and tap the line you read. The green one is true; the red ones are not. Every lie leaves a trace.' : 'Read these out loud. They are all true.'}</p>
-        <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
-          ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.isTrue ? 'true' : 'false'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.isTrue ? 'true' : 'false'}">${c.read === oi ? 'read ✓' : (o.isTrue ? 'true' : 'false')}</span>${esc(o.text)}</button>`).join('')}</div>`
-          : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
+      const unshared = clues ? clues.filter(c => !c.shared).length : 0;
+      const priv = clues ? `<div class="panel private"><h3>Your facts (private until shared)</h3>
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'All of these are true and you cannot change them. Share a fact, or keep it to yourself. Every fact you hold back leaves a trace.' : 'All true. Share them to the shared screen so the table can use them.'}</p>
+        <div class="stack" style="gap:8px">${clues.map((c, ci) => `<div class="clue row" style="gap:10px"><span class="grow">${esc(c.text)}</span>${c.shared ? '<span class="small" style="white-space:nowrap">on the screen ✓</span>' : `<button class="small primary" onclick="doAction('shareFact',{clueIdx:${ci}})">Share</button>`}</div>`).join('')}</div>
+        ${unshared > 1 ? `<button class="wide" style="margin-top:10px" onclick="shareAllFacts()">Share all ${unshared}</button>` : ''}
+      </div>` : '';
+      const facts = `<div class="panel"><h3>The facts · ${t.pub.factShared} of ${t.pub.factTotal} shared</h3>
+        ${t.pub.facts.length ? `<div class="clue-list" style="max-height:none">${t.pub.facts.map(f => `<label><input type="checkbox" onchange="this.parentNode.classList.toggle('done', this.checked)"><span>${esc(f)}</span></label>`).join('')}</div>` : '<p class="small">Nothing shared yet. Facts appear here as players share them.</p>'}
+        ${t.pub.factShared < t.pub.factTotal ? `<p class="small" style="margin-top:8px">${t.pub.factTotal - t.pub.factShared} fact${t.pub.factTotal - t.pub.factShared === 1 ? ' is' : 's are'} still on someone's phone.</p>` : ''}
+      </div>`;
       const strip = `<div class="strip">${slots.map((n, i) => `<div class="tile-slot wide" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
       const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}</div>`).join('')}</div>`;
       const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
@@ -825,7 +830,11 @@
           : `<p class="small" style="margin-top:8px">The host arranges the reindeer. ${triesHtml(t)}</p>`}
         ${t.pub.lastCheck ? `<div class="check-box">Last check: <b>${t.pub.lastCheck.correct} of 9</b> reindeer in the right spot${t.pub.lastCheck.n > 1 ? ` <span class="small">(check ${t.pub.lastCheck.n})</span>` : ''}</div>` : ''}
       </div>`;
-      return priv + board;
+      return priv + facts + board;
+    }
+    async function shareAllFacts() {
+      const clues = state.game && state.game.you && state.game.you.task && state.game.you.task.clues || [];
+      for (let i = 0; i < clues.length; i++) if (!clues[i].shared) { try { await doAction('shareFact', { clueIdx: i }); } catch (e) {} }
     }
     // Board changes (tiles, sketch) go to the server at most four times a second; everyone else mirrors them.
     let boardTimer = null, boardPending = null;

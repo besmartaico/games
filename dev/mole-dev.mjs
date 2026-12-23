@@ -21,6 +21,17 @@ const MIME = {
 };
 
 const moleFn = (await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '[op].js')).href)).default;
+const lib = await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '_lib.js')).href);
+
+// Dev-only shortcut: GET /dev/solve?code=XXXX puts the current carol board in its true order,
+// so a local tester can get past the carol without the clues. Never served on Vercel.
+async function devSolve(code) {
+  const game = await lib.getGame(code);
+  if (!game || !game.task || game.task.type !== 'carol' || !game.task.secret.trueSlots) return { ok: false };
+  game.task.board = { slots: [...game.task.secret.trueSlots], bench: {} };
+  await lib.saveGame(game);
+  return { ok: true, title: game.task.secret.title };
+}
 
 function makeRes(res) {
   let status = 200;
@@ -51,6 +62,10 @@ function readBody(req) {
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const m = url.pathname.match(/^\/api\/mole\/([a-z]+)$/) || (url.pathname === '/api/keepalive' ? [null, 'keepalive'] : null);
+  if (url.pathname === '/dev/solve') {
+    const r = await devSolve((url.searchParams.get('code') || '').toUpperCase());
+    res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(r));
+  }
   if (m) {
     const body = req.method === 'POST' ? await readBody(req) : undefined;
     const query = Object.assign(Object.fromEntries(url.searchParams.entries()), { op: m[1] });

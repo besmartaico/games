@@ -61,13 +61,18 @@ The host drags tiles freely around the workbench to sort them and into the slots
 ### 2. Reindeer Lineup (8 minutes)
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
-position"). Facts are read aloud; nothing is submitted. The host arranges the
-reindeer on the shared screen (the same drag workbench and slots as the carol) and submits; a wrong lineup costs 30 seconds and every screen then shows how many reindeer stood in the right spot (never which). The puzzle is generated
-fresh each game and checked to have exactly one solution.
+position"). Players share their facts to the shared screen, where they are
+listed anonymously; nobody can alter a fact. The host arranges the reindeer on
+the shared screen (the same drag workbench and slots as the carol) and submits;
+a wrong lineup costs 30 seconds and every screen then shows how many reindeer
+stood in the right spot (never which). The puzzle is generated fresh each game
+and checked to have exactly one solution with every fact on the table.
 
-Mole menu for each fact: the true fact plus two false ones that fit the same
-sentence shape. Reading a false one out loud is the only way to sabotage, and
-if the group later catches a contradiction, suspicion falls on whoever read it.
+The Mole cannot plant a false fact (one wrong fact would wreck the puzzle).
+Their only move is to keep facts back, which leaves the puzzle under-determined
+and makes the count feedback more valuable. The shared screen shows how many of
+the dealt facts have been shared, so the table knows when something is being
+held.
 
 ### 3. Sketch the Suspect (6 minutes)
 Each phone holds one or two features of the culprit ("The suspect wears a
@@ -91,7 +96,7 @@ whatever they like, and the chain is anonymous.
 Like the TV show, every sabotage leaves a small trace that points at the Mole. Nothing points at a Mole who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
 
 - **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters.
-- **Reindeer:** every false fact the Mole can choose contains the Mole's seat number ("Comet is in position 4", "Exactly 2 reindeer stand between..."). The Mole taps the line they read so the finale can quote it.
+- **Reindeer:** the shared facts are listed in seat order, so each player's facts sit together as a block; nothing on screen says so. If the Mole holds facts back, their block is the short one. Share everything and there is no trace.
 - **Suspect:** the Mole's false features all describe the lineup suspect whose number is the Mole's seat (that suspect differs from the culprit in every feature, and is never the culprit).
 - **Telephone:** when the Mole describes, they are offered three ready-made decoys, each beginning with a word that starts with the Mole's initial. Drawing leaves no trace.
 

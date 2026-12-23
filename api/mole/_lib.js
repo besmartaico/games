@@ -706,49 +706,41 @@ export function generateReindeerPuzzle(playerCount) {
   return { order, pos, clues: shuffle(chosen) };
 }
 
-function falseClueLike(trueClue, pos, taken, seat) {
-  // False, and every false fact carries the Mole's seat number (the round's tell):
-  // "X is in position <seat>" or "Exactly <seat> reindeer stand between X and Y".
-  for (let i = 0; i < 80; i++) {
-    let c;
-    if (seat >= 1 && seat <= 3 && (trueClue.t === 'between' || i % 3 === 2)) {
-      const a = pick(REINDEER); let b = pick(REINDEER); while (b === a) b = pick(REINDEER);
-      c = { t: 'between', a, b, k: seat };
-    } else {
-      c = { t: 'slot', a: pick(REINDEER), k: ((seat - 1) % 9) + 1 };
-    }
-    if (evalClue(c, pos)) continue;
-    const key = clueKey(c);
-    if (taken.has(key)) continue;
-    taken.add(key);
-    return c;
-  }
-  return null;
-}
 
 function buildReindeer(game, task) {
   const puzzle = generateReindeerPuzzle(game.players.length);
   task.secret = { order: puzzle.order };
-  task.pub = { names: [...REINDEER] };
+  // Every fact is true. Players share facts to the shared screen; the Mole's only move is to keep some back.
+  task.pub = { names: [...REINDEER], facts: [], factTotal: puzzle.clues.length, factShared: 0 };
   task.board = { order: new Array(9).fill(null) };
   const order = shuffle(game.players.map(p => p.id));
   game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
-  const taken = new Set(puzzle.clues.map(clueKey));
-  const seat = (playerById(game, game.mole) || {}).seat || 1;
   puzzle.clues.forEach((c, i) => {
     const pid = order[i % order.length];
-    const clue = { text: clueText(c) };
-    if (pid === game.mole) {
-      const opts = [{ text: clue.text, isTrue: true }];
-      for (let k = 0; k < 2; k++) {
-        const f = falseClueLike(c, puzzle.pos, taken, seat);
-        if (f) opts.push({ text: clueText(f), isTrue: false });
-      }
-      clue.options = shuffle(opts);
-      clue.read = null; // index of the option the Mole marks as the one they read aloud
-    }
-    task.perPlayer[pid].clues.push(clue);
+    task.perPlayer[pid].clues.push({ text: clueText(c), shared: false });
   });
+}
+
+// Any player puts one of their facts on the shared screen. The list is kept in seat order
+// (then alphabetical), which is the round's quiet tell: nothing on screen says so.
+export function shareFact(game, playerId, clueIdx) {
+  const t = requireActive(game, 'reindeer');
+  const mine = (t.perPlayer[playerId] || {}).clues || [];
+  const clue = mine[Number(clueIdx)];
+  if (!clue) throw new Error('No such fact');
+  if (clue.shared) return { ok: true };
+  clue.shared = true;
+  rebuildFacts(game, t);
+  return { ok: true, shared: t.pub.factShared, total: t.pub.factTotal };
+}
+function rebuildFacts(game, t) {
+  const rows = [];
+  for (const p of [...game.players].sort((a, b) => (a.seat || 0) - (b.seat || 0))) {
+    for (const c of ((t.perPlayer[p.id] || {}).clues || [])) if (c.shared) rows.push({ text: c.text, seat: p.seat || 0 });
+  }
+  rows.sort((a, b) => a.seat - b.seat || a.text.localeCompare(b.text));
+  t.pub.facts = rows.map(r => r.text);
+  t.pub.factShared = rows.length;
 }
 
 // ============ Task: Sketch the Suspect ============
@@ -978,7 +970,12 @@ function recordTell(game, t) {
     const lies = clues.filter(c => c.options && c.read != null && !c.options[c.read].isTrue).map(c => c.options[c.read].text);
     rec.strength = t.secret.sabotaged.length + lies.length;
     rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : ''), lies, unmarked: clues.filter(c => c.options && c.read == null).length };
-  } else if (t.type === 'reindeer' || t.type === 'suspect') {
+  } else if (t.type === 'reindeer') {
+    const clues = (t.perPlayer[game.mole] || {}).clues || [];
+    const withheld = clues.filter(c => !c.shared).map(c => c.text);
+    rec.strength = withheld.length;
+    rec.detail = { withheld, dealt: clues.length, seat };
+  } else if (t.type === 'suspect') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const lies = [], unmarked = [];
     clues.forEach(c => {
@@ -1013,8 +1010,8 @@ function tellLines(game) {
       what = parts.length ? `The Mole ${parts.join(' and ')}.` : (d.unmarked ? 'The Mole never marked which clues they read.' : 'The Mole left every note alone and read every clue straight.');
       how = nS ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.` : nL ? 'A false clue leaves no letter, only a contradiction at the table. Who read it?' : 'No sabotage, no letters, no trace.';
     } else if (r.type === 'reindeer') {
-      what = r.strength ? `The Mole read ${r.strength} false fact${r.strength > 1 ? 's' : ''} aloud: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole told the truth all round.');
-      how = r.strength ? `Every false fact the Mole can choose contains the number ${seat}. ${name} was seat #${seat}.` : 'No lie, no number.';
+      what = r.strength ? `The Mole kept ${r.strength} of their ${d.dealt} facts off the screen: ${d.withheld.map(x => `"${x}"`).join(' ')}` : `The Mole shared every one of their ${d.dealt} facts.`;
+      how = r.strength ? `The facts on the shared screen were listed in seat order, so each player's facts sat together as a block. ${name} was seat #${seat}: the block that came up short.` : 'Nothing held back, nothing to notice.';
     } else if (r.type === 'suspect') {
       what = r.strength ? `The Mole called out ${r.strength} false feature${r.strength > 1 ? 's' : ''}: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole described the real culprit.');
       how = r.strength ? `The Mole's false features all describe suspect #${(d.tellIdx || 0) + 1}. ${name} was seat #${seat}.` : 'No lie, no pointer.';

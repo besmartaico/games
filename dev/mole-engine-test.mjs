@@ -224,21 +224,30 @@ check(game.task.type === 'reindeer', 'second task is reindeer');
 lib.beginTask(game);
 leakCheck('reindeer');
 {
-  let total = 0, moleOpts = true;
+  let total = 0, allTrueShape = true;
   for (const p of game.players) {
     const clues = lib.redactState(game, p.id).you.task.clues;
     total += clues.length;
-    if (p.id === mole) moleOpts = clues.every(c => c.options && c.options.length >= 2 && c.options.filter(o => o.isTrue).length === 1);
+    if (!clues.every(c => typeof c.text === 'string' && c.shared === false && !c.options)) allTrueShape = false;
   }
-  check(total >= 10, `${total} clues dealt to 5 players (at least 2 each)`);
-  check(moleOpts, 'mole has one true + false options per clue');
-  const moleSeat = game.players.find(p => p.id === mole).seat;
-  const falseOpts = game.task.perPlayer[mole].clues.flatMap(c => c.options.filter(o => !o.isTrue).map(o => o.text));
-  check(falseOpts.length && falseOpts.every(tx => new RegExp(`\\b${moleSeat}\\b`).test(tx)), `every false fact carries the mole's seat number ${moleSeat}: ${falseOpts[0]}`);
-  expectThrow(() => lib.markRead(game, innocent, 0, 0), 'innocents cannot mark lines');
-  const c0 = game.task.perPlayer[mole].clues[0];
-  lib.markRead(game, mole, 0, c0.options.findIndex(o => !o.isTrue));
-  check(lib.redactState(game, mole).you.task.clues[0].read != null, 'mole sees which line they marked');
+  check(total >= 10 && total === game.task.pub.factTotal, `${total} facts dealt to 5 players, total on the shared screen`);
+  check(allTrueShape, 'every fact is plain and true: no menu for anyone, the Mole included');
+  expectThrow(() => lib.markRead(game, mole, 0, 0), 'nothing to mark in the reindeer round');
+  check(game.task.pub.facts.length === 0 && game.task.pub.factShared === 0, 'nothing on the screen until shared');
+  // Everyone shares; the Mole keeps one back.
+  for (const p of game.players) {
+    const n = game.task.perPlayer[p.id].clues.length;
+    for (let i = 0; i < n; i++) if (!(p.id === mole && i === 0)) lib.shareFact(game, p.id, i);
+  }
+  check(game.task.pub.factShared === total - 1 && game.task.pub.facts.length === total - 1, 'all but the withheld fact are on the screen');
+  check(!game.task.pub.facts.includes(game.task.perPlayer[mole].clues[0].text), 'the withheld fact is not on the screen');
+  {
+    const bySeat = [...game.players].sort((a, b) => a.seat - b.seat).flatMap(p => game.task.perPlayer[p.id].clues.filter(c => c.shared).map(c => c.text).sort((a, b) => a.localeCompare(b)));
+    check(JSON.stringify(bySeat) === JSON.stringify(game.task.pub.facts), 'facts are listed in seat order (the quiet tell)');
+  }
+  lib.shareFact(game, innocent, 0);
+  check(game.task.pub.factShared === total - 1, 'sharing twice changes nothing');
+  check(!JSON.stringify(lib.redactState(game, null).task.pub).includes('"seat"'), 'the shared list carries no seat numbers');
   lib.updateBoard(game, { order: ['Dasher', null, null, null, null, null, null, null, null] });
   check(lib.redactState(game, null).task.board.order[0] === 'Dasher', 'board syncs to the tv view');
   const wrong = [...game.task.secret.order].reverse();
@@ -251,7 +260,7 @@ leakCheck('reindeer');
   game.task.startedAt = Date.now() - 300 * 1000; // 300s of 480 -> team 37/38
   r = lib.submitAnswer(game, { order: game.task.secret.order });
   check(r.solved === true && game.task.result.teamPts <= 180 && game.task.result.molePts >= 300, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts} of 480)`);
-  check(game.tells[1].type === 'reindeer' && game.tells[1].strength === 1 && game.tells[1].detail.lies.length === 1, 'reindeer tell: one false fact read');
+  check(game.tells[1].type === 'reindeer' && game.tells[1].strength === 1 && game.tells[1].detail.withheld.length === 1 && game.tells[1].detail.withheld[0] === game.task.perPlayer[mole].clues[0].text, 'reindeer tell: one fact withheld, quoted');
   check(!JSON.stringify(lib.redactState(game, innocent)).includes('"tells"') && !JSON.stringify(lib.redactState(game, null)).includes('"tells"'), 'tells hidden before game over');
 }
 
@@ -421,17 +430,17 @@ console.log('\n== Bot play-through ==');
   gb.task.board.slots = [...gb.task.secret.trueSlots]; lib.playBoard(gb);
   check(lib.submitAnswer(gb, { answer: gb.task.secret.title }).solved, 'host names the carol');
 
-  // Reindeer: bots read their facts aloud; the mole bot may lie.
+  // Reindeer: bots share their facts to the screen; the mole bot may keep some back.
   lib.nextTask(gb); lib.beginTask(gb);
   const before = gb.chat.length;
   tick(120 * 1000);
-  const botClues = gb.players.filter(p => p.bot).reduce((n, p) => n + gb.task.perPlayer[p.id].clues.length, 0);
-  check(gb.chat.length - before === botClues, `bots read out all ${botClues} of their facts in two minutes`);
-  const said = gb.chat.slice(before).map(c => c.text);
+  const bots = gb.players.filter(p => p.bot);
+  const innocentBotFacts = bots.filter(p => p.id !== gb.mole).flatMap(p => gb.task.perPlayer[p.id].clues);
+  check(innocentBotFacts.every(c => c.shared), `innocent bots shared all ${innocentBotFacts.length} of their facts in two minutes`);
   const moleClues = gb.task.perPlayer[gb.mole].clues;
-  const liesSaid = moleClues.filter(c => !said.some(s => s.endsWith(c.text))).length;
-  check(liesSaid <= moleClues.length, `mole bot replaced ${liesSaid} of ${moleClues.length} facts with false ones`);
-  check(moleClues.every(c => c.read != null), 'mole bot marked every line it read');
+  check(moleClues.filter(c => !c.shared).length <= moleClues.length, `mole bot kept ${moleClues.filter(c => !c.shared).length} of ${moleClues.length} facts back`);
+  check(gb.chat.length - before === bots.length, 'each bot says once that its facts are up');
+  check(gb.task.pub.factShared === gb.task.pub.facts.length && gb.task.pub.factShared <= gb.task.pub.factTotal, 'shared count matches the list');
   check(lib.submitAnswer(gb, { order: gb.task.secret.order }).solved, 'host solves the lineup');
 
   // Suspect: same shape.

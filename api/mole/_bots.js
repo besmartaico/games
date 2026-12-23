@@ -13,7 +13,7 @@
 // A Mole bot sabotages: wrong notes (sometimes the fart), false facts, decoy
 // descriptions, and a vote for an innocent.
 import {
-  pick, say, submitNote, markRead, castVote, telephoneAdvance, telephoneInputFor, playerById
+  pick, say, submitNote, markRead, shareFact, castVote, telephoneAdvance, telephoneInputFor, playerById
 } from './_lib.js';
 
 export const BOT_NAMES = ['Elfie', 'Nutmeg', 'Tinsel', 'Frosty', 'Jingle', 'Cocoa', 'Holly', 'Figgy', 'Sprout', 'Ginger', 'Blitz'];
@@ -24,6 +24,7 @@ const bots = (game) => game.players.filter(p => p.bot);
 const botById = (game, id) => { const p = playerById(game, id); return p && p.bot ? p : null; };
 
 const NOTE_DONE = ['My notes are in.', 'Sent mine.', 'Done on my end.', 'All of my notes are submitted.', 'Mine are in. No comment on how they sound.'];
+const SHARED_SAY = ['Mine are on the screen.', 'Shared mine.', 'All of mine are up.', 'Okay, mine are posted.', 'Done, take a look.'];
 const CLUE_LEAD = ['', '', '', 'Mine says: ', 'I have got: ', 'Okay, here is mine. ', 'Reading mine out: '];
 const VOTE_SAY = ['My money is on {n}.', 'I am voting {n}.', 'It has to be {n}.', 'Something about {n} is off. Voting them.', 'Going with {n}.'];
 
@@ -48,7 +49,15 @@ export function planTaskBots(game) {
       const at = start + rnd(5000, 40000);
       q.push({ at, bot: b.id, kind: 'notes', choices });
       q.push({ at: at + rnd(1500, 5000), bot: b.id, kind: 'say', text: pick(NOTE_DONE) });
-    } else if (t.type === 'reindeer' || t.type === 'suspect') {
+    } else if (t.type === 'reindeer') {
+      // Bots share their facts one by one; a Mole bot keeps each one back with a 35% chance.
+      let kept = 0;
+      (mine.clues || []).forEach((c, i) => {
+        if (mole && chance(0.35)) { kept++; return; }
+        q.push({ at: start + 4000 + bi * 2000 + i * 7000 + rnd(0, 4000), bot: b.id, kind: 'share', clueIdx: i });
+      });
+      q.push({ at: start + 6000 + bi * 2000 + (mine.clues || []).length * 7000 + rnd(0, 3000), bot: b.id, kind: 'say', text: pick(SHARED_SAY) });
+    } else if (t.type === 'suspect') {
       (mine.clues || []).forEach((c, i) => {
         let text = c.text, optIdx = null;
         if (c.options) {
@@ -114,6 +123,7 @@ export function runBots(game) {
       item.done = true; changed = true;
       try {
         if (item.kind === 'notes') { for (const [n, choice] of Object.entries(item.choices)) submitNote(game, item.bot, Number(n), choice); }
+        else if (item.kind === 'share') shareFact(game, item.bot, item.clueIdx);
         else if (item.kind === 'say') {
           say(game, item.bot, item.text);
           if (item.optIdx != null) markRead(game, item.bot, item.clueIdx, item.optIdx);
