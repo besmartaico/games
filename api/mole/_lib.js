@@ -749,92 +749,183 @@ function valueOf(attrKey, id) {
   return attr.values.find(v => v.id === id);
 }
 
-function buildSuspect(game, task) {
-  const lineup = [];
-  const seen = new Set();
-  while (lineup.length < 6) {
-    const s = randomSuspect();
-    const k = suspectKey(s);
-    if (seen.has(k)) continue;
-    // Make sure every suspect differs from every other in at least two features.
-    const tooClose = lineup.some(o => SUSPECT_ATTRS.filter(a => o[a.key] !== s[a.key]).length < 2);
-    if (tooClose) continue;
-    seen.add(k);
-    lineup.push(s);
-  }
-  const seat = (playerById(game, game.mole) || {}).seat || 1;
-  const tellIdx = (seat - 1) % 6;            // the lineup number the Mole's lies will point at
-  const culprit = pick([0, 1, 2, 3, 4, 5].filter(i => i !== tellIdx));
-  const c = lineup[culprit];
-  // The tell suspect differs from the culprit in every feature, so every lie the Mole
-  // can tell about a feature is a feature of that suspect.
-  for (let tries = 0; tries < 200; tries++) {
-    const d = {};
-    for (const attr of SUSPECT_ATTRS) d[attr.key] = pick(attr.values.filter(v => v.id !== c[attr.key])).id;
-    const k = suspectKey(d);
-    if (lineup.some((o, i) => i !== tellIdx && suspectKey(o) === k)) continue;
-    if (lineup.some((o, i) => i !== tellIdx && SUSPECT_ATTRS.filter(a => o[a.key] !== d[a.key]).length < 2)) continue;
-    lineup[tellIdx] = d;
-    break;
-  }
-  const decoy = lineup[tellIdx];
-  task.secret = { culprit, tellIdx };
-  task.pub = { lineup };
-  task.board = { sketch: {}, revealed: false };
+const LINEUP_SIZE = 10;
+const NONE_LIKE = new Set(['none', 'clean']);
+const ATTR_NOUN = { hat: 'hat', scarf: 'scarf', glasses: 'glasses', face: 'facial hair', nose: 'nose', mouth: 'expression', item: 'thing in their hands' };
 
-  // Positive clues: one per attribute. Negative clues pad for big groups.
-  const clues = SUSPECT_ATTRS.map(a => ({ attr: a.key, value: c[a.key], negative: false }));
-  const n = game.players.length;
-  if (n > clues.length) {
-    const negs = [];
-    for (const a of SUSPECT_ATTRS) {
-      for (const other of lineup) {
-        if (other === c || other[a.key] === c[a.key]) continue;
-        negs.push({ attr: a.key, value: other[a.key], negative: true });
-      }
-    }
-    const seenNeg = new Set();
-    for (const ng of shuffle(negs)) {
-      if (clues.length >= n) break;
-      const k = ng.attr + ':' + ng.value;
-      if (seenNeg.has(k)) continue;
-      seenNeg.add(k);
-      clues.push(ng);
-    }
+// A clue is a predicate over the faces in the line. Each kind is true of the culprit by
+// construction; "elim" is the set of line positions it rules out.
+//   not    {a, v}     the suspect does not have value v for attribute a
+//   same   {a, k}     the suspect shares attribute a with suspect #k
+//   diff   {a, k}     the suspect does not share attribute a with suspect #k
+//   count  {a, n}     exactly n others in the line share the suspect's value for a
+//   either {a, v1,v2} the suspect has v1 or v2 for a
+//   next   {a, v}     someone standing right next to the suspect has value v for a
+//   notnext{a, v}     nobody standing next to the suspect has value v for a
+//   direct {a, v}     the suspect has value v for a (only when many share it)
+export function evalSuspectClue(d, i, lineup) {
+  const f = lineup[i];
+  const nb = [lineup[i - 1], lineup[i + 1]].filter(Boolean);
+  switch (d.kind) {
+    case 'not': return f[d.a] !== d.v;
+    case 'same': return f[d.a] === lineup[d.k][d.a];
+    case 'diff': return f[d.a] !== lineup[d.k][d.a];
+    case 'count': return lineup.filter((o, j) => j !== i && o[d.a] === f[d.a]).length === d.n;
+    case 'either': return f[d.a] === d.v1 || f[d.a] === d.v2;
+    case 'next': return nb.some(o => o[d.a] === d.v);
+    case 'notnext': return !nb.some(o => o[d.a] === d.v);
+    case 'direct': return f[d.a] === d.v;
+    default: return false;
   }
-  const order = shuffle(game.players.map(p => p.id));
-  game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
-  shuffle(clues).forEach((cl, i) => {
-    const pid = order[i % order.length];
-    const v = valueOf(cl.attr, cl.value);
-    const text = `The suspect ${cl.negative ? v.neg : v.text}.`;
-    const clue = { text };
-    if (pid === game.mole) {
-      const opts = [{ text, isTrue: true }];
-      if (!cl.negative) {
-        // False positives: the first always describes the tell suspect (when it differs from the
-        // culprit on this feature), the rest match other suspects in the lineup.
-        const others = shuffle([...new Set(lineup.filter(o => o !== c && o !== decoy).map(o => o[cl.attr]).filter(id => id !== cl.value))]);
-        if (decoy[cl.attr] !== cl.value) others.unshift(decoy[cl.attr]);
-        for (const id of others.slice(0, 2)) opts.push({ text: `The suspect ${valueOf(cl.attr, id).text}.`, isTrue: false });
-        if (opts.length < 3) {
-          const attr = SUSPECT_ATTRS.find(a => a.key === cl.attr);
-          for (const v2 of shuffle(attr.values)) {
-            if (opts.length >= 3) break;
-            if (v2.id === cl.value || opts.some(o => o.text.includes(v2.text))) continue;
-            opts.push({ text: `The suspect ${v2.text}.`, isTrue: false });
-          }
-        }
-      } else {
-        const cv = valueOf(cl.attr, c[cl.attr]);
-        opts.push({ text: `The suspect ${cv.neg}.`, isTrue: false });
-        opts.push({ text: `The suspect ${v.text}.`, isTrue: false });
+}
+export function suspectClueText(d) {
+  const noun = ATTR_NOUN[d.a];
+  switch (d.kind) {
+    case 'not': return `The suspect ${valueOf(d.a, d.v).neg}.`;
+    case 'same': return `The suspect has the same ${noun} as suspect #${d.k + 1}.`;
+    case 'diff': return `The suspect does not have the same ${noun} as suspect #${d.k + 1}.`;
+    case 'count': return d.n === 0 ? `No one else in the line has the same ${noun} as the suspect.` : `Exactly ${d.n} other${d.n === 1 ? '' : 's'} in the line ${d.n === 1 ? 'has' : 'have'} the same ${noun} as the suspect.`;
+    case 'either': return `The suspect ${valueOf(d.a, d.v1).text} or ${valueOf(d.a, d.v2).text}.`;
+    case 'next': return `The suspect is standing right next to someone who ${valueOf(d.a, d.v).text}.`;
+    case 'notnext': return `No one standing next to the suspect ${valueOf(d.a, d.v).text}.`;
+    case 'direct': return `The suspect ${valueOf(d.a, d.v).text}.`;
+    default: return '';
+  }
+}
+function suspectElim(d, lineup) {
+  const out = [];
+  for (let i = 0; i < lineup.length; i++) if (!evalSuspectClue(d, i, lineup)) out.push(i);
+  return out;
+}
+// Every clue that is true of the culprit and rules out between one and six faces.
+function suspectCandidates(lineup, culprit) {
+  const c = lineup[culprit];
+  const defs = [];
+  const nb = [lineup[culprit - 1], lineup[culprit + 1]].filter(Boolean);
+  for (const attr of SUSPECT_ATTRS) {
+    const a = attr.key;
+    const shared = lineup.filter((o, j) => j !== culprit && o[a] === c[a]).length;
+    for (const v of attr.values) {
+      if (v.id !== c[a]) {
+        defs.push({ kind: 'not', a, v: v.id });
+        if (!NONE_LIKE.has(c[a]) && !NONE_LIKE.has(v.id)) defs.push({ kind: 'either', a, v1: c[a], v2: v.id });
+        if (!NONE_LIKE.has(v.id) && !nb.some(o => o[a] === v.id)) defs.push({ kind: 'notnext', a, v: v.id });
       }
-      clue.options = shuffle(opts);
-      clue.read = null;
+      if (nb.some(o => o[a] === v.id) && !NONE_LIKE.has(v.id)) defs.push({ kind: 'next', a, v: v.id });
     }
-    task.perPlayer[pid].clues.push(clue);
-  });
+    lineup.forEach((o, k) => {
+      if (k === culprit) return;
+      if (o[a] === c[a] && !NONE_LIKE.has(c[a])) defs.push({ kind: 'same', a, k });
+      if (o[a] !== c[a] && !NONE_LIKE.has(o[a])) defs.push({ kind: 'diff', a, k });
+    });
+    if (!NONE_LIKE.has(c[a])) defs.push({ kind: 'count', a, n: shared });
+    if (shared >= 3) defs.push({ kind: 'direct', a, v: c[a] });
+  }
+  const seen = new Set();
+  const out = [];
+  for (const d of defs) {
+    const text = suspectClueText(d);
+    if (seen.has(text)) continue;
+    const elim = suspectElim(d, lineup);
+    if (elim.includes(culprit) || elim.length < 1 || elim.length > 6) continue;
+    seen.add(text);
+    out.push({ d, text, elim });
+  }
+  return out;
+}
+
+function buildSuspect(game, task) {
+  const n = game.players.length;
+  const seat = (playerById(game, game.mole) || {}).seat || 1;
+  const tellIdx = (seat - 1) % LINEUP_SIZE; // the line number the Mole's padded clues lean on
+  for (let attempt = 0; attempt < 60; attempt++) {
+    // The line: the culprit, a twin that differs in exactly one feature, and eight more faces,
+    // all distinct, each sharing at least two features with the culprit so no clue clears the room.
+    const c = randomSuspect();
+    const twinAttr = pick(SUSPECT_ATTRS);
+    const twin = Object.assign({}, c, { [twinAttr.key]: pick(twinAttr.values.filter(v => v.id !== c[twinAttr.key])).id });
+    const faces = [c, twin];
+    const keys = new Set([suspectKey(c), suspectKey(twin)]);
+    let guard = 0;
+    while (faces.length < LINEUP_SIZE && guard++ < 2000) {
+      const s = randomSuspect();
+      const k = suspectKey(s);
+      if (keys.has(k)) continue;
+      const sharedWithC = SUSPECT_ATTRS.filter(a => s[a.key] === c[a.key]).length;
+      if (sharedWithC < 2 || sharedWithC > 5) continue;
+      keys.add(k); faces.push(s);
+    }
+    if (faces.length < LINEUP_SIZE) continue;
+    const slots = shuffle([...Array(LINEUP_SIZE).keys()].filter(i => i !== tellIdx));
+    const lineup = new Array(LINEUP_SIZE);
+    const culprit = slots[0];
+    lineup[culprit] = c;
+    const rest = shuffle(faces.slice(1));
+    const open = [...Array(LINEUP_SIZE).keys()].filter(i => i !== culprit);
+    rest.forEach((f, j) => { lineup[open[j]] = f; });
+
+    const cands = suspectCandidates(lineup, culprit);
+    // Core set: each clue clears one or two new faces (never more than three) until one face is left.
+    let remaining = new Set(lineup.map((_, i) => i).filter(i => i !== culprit));
+    const core = [];
+    const used = new Set();
+    while (remaining.size > 0 && core.length < 12) {
+      const scored = cands.filter(x => !used.has(x.text)).map(x => ({ x, fresh: x.elim.filter(i => remaining.has(i)).length })).filter(y => y.fresh >= 1);
+      if (!scored.length) break;
+      const gentle = scored.filter(y => y.fresh <= 2);
+      const y = pick(gentle.length ? gentle : scored.filter(z => z.fresh <= 3).length ? scored.filter(z => z.fresh <= 3) : scored);
+      core.push(y.x); used.add(y.x.text);
+      y.x.elim.forEach(i => remaining.delete(i));
+    }
+    if (remaining.size > 0) continue;
+    // Filler: clues that rule out one or two faces (already cleared), up to the dealt total.
+    const total = Math.min(cands.length, Math.max(10, 2 * n));
+    const filler = shuffle(cands.filter(x => !used.has(x.text) && x.elim.length <= 2));
+    const dealt = [...core];
+    for (const x of filler) { if (dealt.length >= total) break; dealt.push(x); used.add(x.text); }
+    if (dealt.length < n) continue;
+
+    // Padded lines for the Mole: true clues that rule out strictly fewer faces than the full line
+    // (a strict subset, so nothing the padded line says is ever at odds with the full one), preferring
+    // ones that name suspect #tell.
+    // Same feature first, so the padded line reads as a weaker version of the same statement;
+    // never a line someone else was dealt.
+    const padCache = new Map();
+    const paddedFor = (x) => {
+      if (padCache.has(x.text)) return padCache.get(x.text);
+      const subs = cands.filter(o => o.text !== x.text && !used.has(o.text) && o.elim.length < x.elim.length && o.elim.every(i => x.elim.includes(i)));
+      const rank = (o) => (o.d.k === tellIdx ? 0 : 2) + (o.d.a === x.d.a ? 0 : 1);
+      const out = shuffle(subs).sort((p, q) => rank(p) - rank(q)).slice(0, 2);
+      padCache.set(x.text, out);
+      return out;
+    };
+    const withPad = dealt.filter(x => paddedFor(x).length > 0);
+    if (!withPad.length) continue;
+    const withNamed = withPad.filter(x => paddedFor(x).some(o => o.d.k === tellIdx));
+
+    task.secret = { culprit, tellIdx, defsByText: {}, elimByText: {} };
+    cands.forEach(x => { task.secret.defsByText[x.text] = x.d; task.secret.elimByText[x.text] = x.elim; });
+    task.pub = { lineup };
+    task.board = { crossed: [] };
+
+    // Deal: the Mole first gets a clue that has a padded form, core clues spread across the table, then the rest.
+    const order = shuffle(game.players.map(p => p.id));
+    game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
+    const moleFirst = pick(withNamed.length ? withNamed : withPad);
+    const queue = [moleFirst, ...shuffle(core.filter(x => x !== moleFirst)), ...shuffle(dealt.filter(x => !core.includes(x) && x !== moleFirst))];
+    const seatsInOrder = [game.mole, ...order.filter(id => id !== game.mole)];
+    queue.forEach((x, i) => {
+      const pid = seatsInOrder[i % seatsInOrder.length];
+      const clue = { text: x.text };
+      if (pid === game.mole) {
+        const soft = paddedFor(x);
+        if (soft.length) { clue.options = shuffle([{ text: x.text, kind: 'full' }, ...soft.map(o => ({ text: o.text, kind: 'soft', names: o.d.k === tellIdx }))]); clue.read = null; }
+      }
+      task.perPlayer[pid].clues.push(clue);
+    });
+    return;
+  }
+  throw new Error('Could not build a suspect lineup');
 }
 
 // The Mole taps the line they actually read aloud, so the finale can show it.
@@ -972,14 +1063,15 @@ function recordTell(game, t) {
     rec.detail = { padded, unmarked, dealt: clues.length, seat };
   } else if (t.type === 'suspect') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
-    const lies = [], unmarked = [];
+    const padded = [], unmarked = [];
+    let named = 0;
     clues.forEach(c => {
       if (!c.options) return;
       if (c.read == null) unmarked.push(c.text);
-      else if (!c.options[c.read].isTrue) lies.push(c.options[c.read].text);
+      else if (c.options[c.read].kind === 'soft') { padded.push(c.options[c.read].text); if (c.options[c.read].names) named++; }
     });
-    rec.strength = lies.length;
-    rec.detail = { lies, unmarked: unmarked.length, seat, tellIdx: t.type === 'suspect' ? t.secret.tellIdx : null };
+    rec.strength = padded.length;
+    rec.detail = { padded, named, unmarked: unmarked.length, seat, tellIdx: t.secret.tellIdx };
   } else if (t.type === 'telephone') {
     const mine = t.secret.chain.filter(st => st.byMole);
     const used = mine.filter(st => st.decoy);
@@ -1008,8 +1100,8 @@ function tellLines(game) {
       what = r.strength ? `The Mole padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every fact in full.');
       how = r.strength ? 'A padded fact uses words no dealt fact ever uses: "behind", "half", "spot", "apart", or a "not". Who read those?' : 'Nothing padded, nothing to hear.';
     } else if (r.type === 'suspect') {
-      what = r.strength ? `The Mole called out ${r.strength} false feature${r.strength > 1 ? 's' : ''}: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole described the real culprit.');
-      how = r.strength ? `The Mole's false features all describe suspect #${(d.tellIdx || 0) + 1}. ${name} was seat #${seat}.` : 'No lie, no pointer.';
+      what = r.strength ? `The Mole read ${r.strength} padded clue${r.strength > 1 ? 's' : ''}, true but ruling out fewer faces: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every clue in full.');
+      how = r.strength ? (d.named ? `${d.named === r.strength ? 'Every one of them' : `${d.named} of them`} leaned on suspect #${(d.tellIdx || 0) + 1}, who was never the culprit. ${name} was seat #${seat}.` : 'They named no one; the only trace is that they ruled out less than the clues around them.') : 'No padding, no pointer.';
     } else if (r.type === 'telephone') {
       what = r.strength ? `The Mole planted the description "${d.decoyText}".` : d.described ? 'The Mole wrote their own description.' : 'The Mole only drew this round.';
       how = r.strength ? `The Mole's ready-made decoys all begin with a word starting with their initial. ${name} starts with ${d.initial}.` : 'No decoy, no initial.';
@@ -1093,7 +1185,7 @@ export function submitAnswer(game, payload) {
     }
   } else if (t.type === 'suspect') {
     const idx = Number(payload && payload.suspect);
-    if (!(idx >= 0 && idx < 6)) throw new Error('Pick a suspect');
+    if (!(idx >= 0 && idx < t.pub.lineup.length)) throw new Error('Pick a suspect');
     solved = idx === t.secret.culprit;
   } else if (t.type === 'telephone') {
     if (!t.pub.guessing) throw new Error('The chain is not finished yet');

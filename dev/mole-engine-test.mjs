@@ -315,26 +315,42 @@ lib.beginTask(game);
 leakCheck('suspect');
 {
   const pub = lib.redactState(game, null).task.pub;
-  check(pub.lineup.length === 6, 'lineup of six');
-  let total = 0, moleOk = true;
-  for (const p of game.players) {
-    const clues = lib.redactState(game, p.id).you.task.clues;
-    total += clues.length;
-    if (p.id === mole) moleOk = clues.every(c => c.options && c.options.length >= 2);
-  }
-  check(total === 7, `${total} feature clues (one per attribute)`);
-  check(moleOk, 'mole has decoys for each feature clue');
-  const seat = game.players.find(p => p.id === mole).seat, tellIdx = (seat - 1) % 6;
-  check(game.task.secret.culprit !== tellIdx && game.task.secret.tellIdx === tellIdx, `tell suspect #${tellIdx + 1} is never the culprit`);
-  const decoyS = pub.lineup[tellIdx];
-  const moleCl = game.task.perPlayer[mole].clues.filter(c => c.options);
-  const describesDecoy = (o) => content.SUSPECT_ATTRS.some(a => a.values.some(v => decoyS[a.key] === v.id && o.text.includes(v.text)));
-  const matches = moleCl.filter(c => c.options.some(o => !o.isTrue && describesDecoy(o))).length;
-  check(matches === moleCl.length, `all ${moleCl.length} of the mole's clues offer a false feature describing suspect #${tellIdx + 1}`);
-  check(content.SUSPECT_ATTRS.every(a => decoyS[a.key] !== pub.lineup[game.task.secret.culprit][a.key]), 'tell suspect differs from the culprit in every feature');
+  check(pub.lineup.length === 10, 'lineup of ten');
+  check(game.task.board && Array.isArray(game.task.board.crossed) && !('sketch' in game.task.board), 'suspect board is a cross-off list, no sketch');
+  const lineup = game.task.pub.lineup, culprit = game.task.secret.culprit;
+  const allClues = game.players.flatMap(p => lib.redactState(game, p.id).you.task.clues);
+  check(allClues.length >= game.players.length && allClues.length <= 12, `${allClues.length} witness statements dealt across ${game.players.length} players`);
+  const defs = allClues.map(c => game.task.secret.defsByText[c.text]);
+  check(defs.filter(d => d.kind === 'direct').every(d => lineup.filter((o, i) => i !== culprit && o[d.a] === d.v).length >= 3), 'a plain feature statement is dealt only when at least three other faces share it');
+  check(defs.every(Boolean), 'every dealt statement has a definition');
+  const survivors = lineup.map((_, i) => i).filter(i => defs.every(d => lib.evalSuspectClue(d, i, lineup)));
+  check(survivors.length === 1 && survivors[0] === culprit, `all statements together leave exactly the culprit (#${culprit + 1})`);
+  check(defs.every(d => { const el = lineup.map((_, i) => i).filter(i => !lib.evalSuspectClue(d, i, lineup)); return el.length >= 1 && el.length <= 6 && !el.includes(culprit); }), 'each statement rules out 1 to 6 faces, never the culprit');
+  const twin = lineup.some((f, i) => i !== culprit && content.SUSPECT_ATTRS.filter(a => f[a.key] !== lineup[culprit][a.key]).length === 1);
+  check(twin, 'the line holds a twin that differs from the culprit in exactly one feature');
+  const seat = game.players.find(p => p.id === mole).seat, tellIdx = (seat - 1) % 10;
+  check(culprit !== tellIdx && game.task.secret.tellIdx === tellIdx, `tell suspect #${tellIdx + 1} is never the culprit`);
+  const moleCl = game.task.perPlayer[mole].clues;
+  const menus = moleCl.filter(c => c.options);
+  check(menus.length >= 1, `mole has ${menus.length} statement(s) with a padded option`);
+  check(menus.every(c => c.options.filter(o => o.kind === 'full').length === 1 && c.options.filter(o => o.kind === 'soft').length >= 1 && c.options.filter(o => o.kind === 'soft').length <= 2), 'each menu: one full line, one or two padded');
+  check(menus.every(c => c.options.filter(o => o.kind === 'soft').every(o => {
+    const full = game.task.secret.elimByText[c.text], se = game.task.secret.elimByText[o.text];
+    return lib.evalSuspectClue(game.task.secret.defsByText[o.text], culprit, lineup) && se.length < full.length && se.every(i => full.includes(i));
+  })), 'every padded line is true and rules out a strict subset of what the full line rules out');
+  const dealtTexts = new Set(allClues.map(c => c.text));
+  check(menus.every(c => c.options.filter(o => o.kind === 'soft').every(o => !dealtTexts.has(o.text))), 'no padded line duplicates a statement someone else was dealt');
+  check(menus.every(c => c.options.filter(o => o.names).every(o => o.text.includes(`suspect #${tellIdx + 1}`))), 'a padded line flagged as naming the tell suspect does name it');
+  const iv = lib.redactState(game, innocent).you.task.clues;
+  check(iv.every(c => !c.options), 'innocents see no menus');
+  check(!JSON.stringify(lib.redactState(game, innocent)).includes('"names"') && !JSON.stringify(lib.redactState(game, null)).includes('defsByText'), 'no tell flags or clue tables in innocent or tv views');
+  // The Mole reads a padded line; the tell records it. Host crosses faces off for everyone.
+  const mi = moleCl.indexOf(menus[0]), oi = menus[0].options.findIndex(o => o.kind === 'soft');
+  lib.markRead(game, mole, mi, oi);
+  lib.updateBoard(game, { crossed: [tellIdx] });
+  check(JSON.stringify(lib.redactState(game, innocent).task.board.crossed) === JSON.stringify([tellIdx]), 'crossed-off faces mirror to every screen');
   // Wrong picks cost 30 s each and never end the task by themselves; running the clock out does.
-  const culprit = game.task.secret.culprit;
-  const wrongs = [0, 1, 2, 3, 4, 5].filter(i => i !== culprit);
+  const wrongs = [...Array(10).keys()].filter(i => i !== culprit);
   const st = game.task.startedAt;
   r = lib.submitAnswer(game, { suspect: wrongs[0] });
   check(r.solved === false && !r.failed && r.penalty === 30 && st - game.task.startedAt === 30000 && game.task.status === 'active', 'suspect: a wrong pick costs 30 s, task goes on');

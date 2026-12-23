@@ -27,10 +27,20 @@ const lib = await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '_lib.js')
 // so a local tester can get past the carol without the clues. Never served on Vercel.
 async function devSolve(code) {
   const game = await lib.getGame(code);
-  if (!game || !game.task || game.task.type !== 'carol' || !game.task.secret.trueSlots) return { ok: false };
-  game.task.board = { slots: [...game.task.secret.trueSlots], bench: {} };
-  await lib.saveGame(game);
-  return { ok: true, title: game.task.secret.title };
+  if (!game || !game.task || game.task.status !== 'active') return { ok: false };
+  const t = game.task;
+  if (t.type === 'carol' && t.secret.trueSlots) {
+    t.board = { slots: [...t.secret.trueSlots], bench: {} };
+    await lib.saveGame(game);
+    return { ok: true, title: t.secret.title };
+  }
+  if (t.type === 'reindeer') {
+    const r = lib.submitAnswer(game, { order: [...t.secret.order] });
+    await lib.saveGame(game);
+    return { ok: true, solved: r.solved };
+  }
+  if (t.type === 'suspect') return { ok: true, culprit: t.secret.culprit + 1, tell: t.secret.tellIdx + 1 };
+  return { ok: false };
 }
 
 function makeRes(res) {

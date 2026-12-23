@@ -77,13 +77,23 @@ puzzle without breaking it, so the table ends up with several candidate
 lineups and has to spend checks. The Mole taps the line they read. They can
 also simply read slowly, or not at all.
 
-### 3. Sketch the Suspect (6 minutes)
-Each phone holds one or two features of the culprit ("The suspect wears a
-green scarf"). The host builds a composite sketch from what people call out,
-then reveals a lineup of six suspects and picks one. A wrong pick costs 30 seconds.
+### 3. Sketch the Suspect (10 minutes)
+A line of ten faces is on the shared screen from the start, numbered 1 to 10.
+One is the thief; another is a twin that differs from the thief in exactly one
+feature. Each phone holds witness statements, two or so per player, and none
+of them simply names a feature: "The suspect is not wearing a red scarf",
+"The suspect has the same hat as suspect #4", "Exactly 2 others in the line
+have the same nose as the suspect", "The suspect is standing right next to
+someone who is holding a bell", "The suspect wears round glasses or wears
+square glasses". Each statement rules out between one and six faces; all of
+them together leave exactly one. The host can cross faces off on the shared
+screen as the table eliminates them, then accuses one. A wrong accusation
+costs 30 seconds.
 
-Mole menu: the true feature plus two false ones that match other suspects in
-the lineup.
+Mole menu: for each statement the Mole may read a padded line instead, a true
+statement that rules out strictly fewer faces (a subset of what the full line
+rules out, so it can never contradict another witness). The deal guarantees
+the Mole at least one statement with a padded form.
 
 ### 4. Telephone (about a minute per player, plus two minutes)
 A secret Christmas scene ("Santa stuck in a chimney") is passed down a secret
@@ -100,7 +110,7 @@ Like the TV show, every sabotage leaves a small trace that points at the Mole. N
 
 - **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
 - **Reindeer:** a padded fact uses words no dealt fact ever uses: "behind", "half", "spot", "apart", or a "not". Nobody is told. Read every fact in full and there is no trace. The deal guarantees the Mole at least one fact with a padded form.
-- **Suspect:** the Mole's false features all describe the lineup suspect whose number is the Mole's seat (that suspect differs from the culprit in every feature, and is never the culprit).
+- **Suspect:** the Mole's padded lines lean on the suspect whose line number matches the Mole's seat number ("has the same scarf as suspect #3"), and that suspect is never the thief. Read every statement in full and there is no trace.
 - **Telephone:** when the Mole describes, they are offered three ready-made decoys, each beginning with a word that starts with the Mole's initial. Drawing leaves no trace.
 
 The game-over screen walks through every round: what the Mole did and what there was to notice.

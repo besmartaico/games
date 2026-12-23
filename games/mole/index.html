@@ -134,8 +134,17 @@
     .attr-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 4px; }
     .lineup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     body.tv .lineup { grid-template-columns: repeat(6, 1fr); }
+    .lineup.ten { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (min-width: 560px) { .lineup.ten { grid-template-columns: repeat(5, 1fr); } }
+    body.tv .lineup.ten { grid-template-columns: repeat(5, 1fr); }
     .suspect { background: var(--bg-2); border: 2px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; cursor: pointer; }
     .suspect.selected { border-color: var(--gold); box-shadow: 0 0 14px var(--gold-glow); }
+    .suspect.crossed .facebox { opacity: 0.28; filter: grayscale(1); }
+    .suspect.crossed { border-style: dashed; }
+    .suspect .facebox { position: relative; }
+    .suspect.crossed .facebox::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; color: var(--mole); opacity: 0.9; }
+    .suspect .xbtn { width: 100%; margin-top: 6px; padding: 4px 0; min-height: 0; font-size: 11px; font-weight: 600; border-radius: 8px; background: transparent; border: 1px dashed #3a4b5a; color: var(--dim); }
+    .suspect .xbtn.on { border-color: var(--team); color: #9fe0b5; }
     .suspect svg { width: 100%; height: auto; display: block; }
     .suspect .num { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--gold); }
     .sketch { max-width: 220px; margin: 0 auto; }
@@ -254,8 +263,8 @@
 
     const state = { session: null, game: null, pollTimer: null, offset: 0, lastKey: null };
     const ui = {
-      roleShown: false, chip: null, sketch: {}, revealed: false, suspectPick: null, optionPick: null,
-      board: null, boardTask: -1, sketchTask: -1,
+      roleShown: false, chip: null, crossed: [], crossedTask: -1, suspectPick: null, optionPick: null,
+      board: null, boardTask: -1,
       slots: null, slotsTask: -1, tile: null, bench: {}, locked: [], drag: null, noteChoice: {}, clueTicks: {}, playedId: null, soundOn: false,
       drawStep: -1, drawColor: '#111111', drawWidth: 5, lastPlayedNote: null, telePrompted: false
     };
@@ -350,7 +359,7 @@
     // ===== Render =====
     function renderKey(g) {
       return JSON.stringify([g.status, g.state, g.taskIdx, g.task, g.pots, g.players, g.you, g.voted, g.outcome, g.votes, g.mole, g.chat,
-        ui.roleShown, ui.chip, ui.board, ui.sketch, ui.revealed, ui.suspectPick, ui.optionPick, ui.drawColor, ui.slots, ui.bench, ui.noteChoice, ui.clueTicks, ui.soundOn]);
+        ui.roleShown, ui.chip, ui.board, ui.crossed, ui.suspectPick, ui.optionPick, ui.drawColor, ui.slots, ui.bench, ui.noteChoice, ui.clueTicks, ui.soundOn]);
     }
     function render(force) {
       if (ui.drag) return; // never rebuild the page under a finger that is dragging a tile
@@ -927,32 +936,28 @@
       return s + `</svg>`;
     }
     function suspectHtml(g) {
-      const t = g.task, host = isHost(g);
-      const board = t.board || { sketch: {}, revealed: false };
-      if (host && ui.sketchTask !== g.taskIdx) { ui.sketch = Object.assign({}, board.sketch || {}); ui.revealed = !!board.revealed; ui.sketchTask = g.taskIdx; }
-      const sketch = host ? ui.sketch : (board.sketch || {});
-      const revealed = host ? ui.revealed : !!board.revealed;
+      const t = g.task, host = isHost(g), lineup = t.pub.lineup;
+      if (host && ui.crossedTask !== g.taskIdx) { ui.crossed = [...((t.board && t.board.crossed) || [])]; ui.crossedTask = g.taskIdx; }
+      const crossed = new Set(host ? ui.crossed : ((t.board && t.board.crossed) || []));
       const clues = g.you && g.you.task && g.you.task.clues;
-      const priv = clues ? `<div class="panel private"><h3>Your features (private)</h3>
-        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Call out ONE line from each box and tap the line you used. Green is true; red is not. Every lie leaves a trace.' : 'Call these out. They are all true.'}</p>
+      const priv = clues ? `<div class="panel private"><h3>Your witness statements (private)</h3>
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read these aloud. Where a box gives more than one line, all are true: the full statement, or a padded one that rules out fewer faces. Read one and tap the line you read. Padding leaves a trace.' : 'Read these aloud. They are all true. Each one rules some faces out.'}</p>
         <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
-          ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.isTrue ? 'true' : 'false'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.isTrue ? 'true' : 'false'}">${c.read === oi ? 'read ✓' : (o.isTrue ? 'true' : 'false')}</span>${esc(o.text)}</button>`).join('')}</div>`
+          ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.kind === 'full' ? 'true' : 'soft'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.kind === 'full' ? 'true' : 'soft'}">${c.read === oi ? 'read ✓' : (o.kind === 'full' ? 'full' : 'padded')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
-      let shared = `<div class="panel shared"><h3>Shared screen · the sketch</h3>
-        <div class="sketch">${faceSvg(sketch)}</div>`;
-      if (host) {
-        shared += ATTRS.map(a => `<div class="attr-row"><div class="lbl">${a.label}</div><div class="row" style="gap:6px">${a.values.map(([id, lbl]) => `<button class="chip small ${sketch[a.key] === id ? 'selected' : ''}" onclick="sketchPick('${a.key}','${id}')">${lbl}</button>`).join('')}</div></div>`).join('');
-        shared += `<div class="row" style="margin-top:10px"><button class="grow" onclick="revealLineup(${revealed ? 'false' : 'true'})">${revealed ? 'Hide the lineup' : 'Reveal the lineup'}</button></div>`;
-      }
-      if (revealed) {
-        shared += `<h3 style="margin-top:14px">The lineup</h3><div class="lineup">${t.pub.lineup.map((s, i) => `<div class="suspect ${ui.suspectPick === i ? 'selected' : ''}" ${host ? `onclick="ui.suspectPick=${i};render(true)"` : ''}><div class="num">#${i + 1}</div>${faceSvg(s)}</div>`).join('')}</div>`;
-        if (host) shared += `<div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerSuspect()" ${ui.suspectPick == null ? 'disabled' : ''}>Accuse suspect ${ui.suspectPick == null ? '' : '#' + (ui.suspectPick + 1)}</button>${triesHtml(t)}</div>`;
-      }
-      if (!host) shared += `<p class="small" style="margin-top:8px">The host builds the sketch and picks from the lineup. ${triesHtml(t)}</p>`;
+      const left = lineup.length - crossed.size;
+      let shared = `<div class="panel shared"><h3>Shared screen · the line · ${left} of ${lineup.length} still standing</h3>
+        <div class="lineup ten">${lineup.map((f, i) => `<div class="suspect ${ui.suspectPick === i ? 'selected' : ''} ${crossed.has(i) ? 'crossed' : ''}"><div class="facebox" ${host ? `onclick="ui.suspectPick=${ui.suspectPick === i ? 'null' : i};render(true)"` : ''}><div class="num">#${i + 1}</div>${faceSvg(f)}</div>${host ? `<button class="xbtn ${crossed.has(i) ? 'on' : ''}" onclick="crossOff(${i})">${crossed.has(i) ? '↩ back in' : '✕ rule out'}</button>` : ''}</div>`).join('')}</div>`;
+      if (host) shared += `<div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerSuspect()" ${ui.suspectPick == null ? 'disabled' : ''}>Accuse suspect ${ui.suspectPick == null ? '' : '#' + (ui.suspectPick + 1)}</button>${triesHtml(t)}</div>
+        <p class="small" style="margin-top:6px">Tap a face to pick it, "rule out" under a face to cross it off for everyone. Wrong accusations cost 30 s.</p>`;
+      else shared += `<p class="small" style="margin-top:8px">Read your statements aloud. The host crosses faces off and accuses. ${triesHtml(t)}</p>`;
       return priv + shared + '</div>';
     }
-    function sketchPick(key, id) { ui.sketch[key] = ui.sketch[key] === id ? undefined : id; render(true); syncBoard({ sketch: ui.sketch, revealed: ui.revealed }); }
-    function revealLineup(v) { ui.revealed = v; render(true); syncBoard({ sketch: ui.sketch, revealed: v }); }
+    function crossOff(i) {
+      ui.crossed = ui.crossed.includes(i) ? ui.crossed.filter(x => x !== i) : [...ui.crossed, i];
+      if (ui.suspectPick === i && ui.crossed.includes(i)) ui.suspectPick = null;
+      render(true); syncBoard({ crossed: ui.crossed });
+    }
     async function answerSuspect() {
       try { const r = await doAction('answer', { suspect: ui.suspectPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not them. 30 seconds off the clock.', 'error'); ui.suspectPick = null; } } catch (e) {}
     }
