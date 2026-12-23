@@ -1131,6 +1131,12 @@ function tellLines(game) {
   if (!mole) return [];
   const name = mole.name, seat = mole.seat;
   return (game.tells || []).map(r => {
+    // Rounds recorded by an older build may lack fields: pad them so the finale never crashes.
+    r.detail = Object.assign({ padded: [], tiles: [], letters: [], unmarked: 0 }, r.detail || {});
+    if (!Array.isArray(r.detail.padded)) r.detail.padded = [];
+    if (Array.isArray(r.detail.lies) && !r.detail.padded.length) r.detail.padded = r.detail.lies;
+    if (!Array.isArray(r.detail.tiles)) r.detail.tiles = [];
+    if (!Array.isArray(r.detail.letters)) r.detail.letters = [];
     const d = r.detail || {};
     let what = '', how = '';
     if (r.type === 'carol') {
