@@ -473,7 +473,7 @@ check(finalTv.outcome.tells.length === 4 && finalTv.outcome.tells.every(t => t.w
 console.log('     ' + finalTv.outcome.tells.map(t => `${t.title} [${t.strength}]: ${t.what} ${t.how}`).join('\n     '));
 check(finalTv.players.every(p => p.seat >= 1 && p.seat <= 5), 'seats 1-5 in views');
 
-// Wrong-majority and no-majority outcomes
+// Wrong-plurality and split-vote outcomes
 {
   const g3 = lib.newGame({ id: 'h3', token: 't', name: 'H', joined: 0 });
   const a = lib.addPlayer(g3, 'A'), b = lib.addPlayer(g3, 'B'), c = lib.addPlayer(g3, 'C');
@@ -483,7 +483,7 @@ check(finalTv.players.every(p => p.seat >= 1 && p.seat <= 5), 'seats 1-5 in view
   const others = g3.players.filter(p => p.id !== inn.id);
   for (const p of others) lib.castVote(g3, p.id, inn.id); // 3 of 4 accuse an innocent
   lib.closeVote(g3); // the innocent never votes; host closes it
-  check(g3.outcome.winner === 'mole' && /innocent/.test(g3.outcome.reason), 'majority on an innocent: mole wins');
+  check(g3.outcome.winner === 'mole' && /innocent/.test(g3.outcome.reason), 'most votes on an innocent: mole wins');
 
   const g4 = lib.newGame({ id: 'h4', token: 't', name: 'H', joined: 0 });
   lib.addPlayer(g4, 'A'); lib.addPlayer(g4, 'B'); lib.addPlayer(g4, 'C');
@@ -492,7 +492,18 @@ check(finalTv.players.every(p => p.seat >= 1 && p.seat <= 5), 'seats 1-5 in view
   const ids = g4.players.map(p => p.id);
   lib.castVote(g4, ids[0], ids[1]); lib.castVote(g4, ids[1], ids[0]);
   lib.castVote(g4, ids[2], ids[3]); lib.castVote(g4, ids[3], ids[2]);
-  check(g4.outcome.winner === 'team' && /pot/.test(g4.outcome.reason), 'no majority: bigger pot (team) wins');
+  check(g4.outcome.winner === 'team' && /split/.test(g4.outcome.reason) && /pot/.test(g4.outcome.reason), 'split vote: bigger pot (team) wins');
+
+  // A plurality is enough: 3 of 6 on the Mole beats a bigger Mole pot.
+  const g5 = lib.newGame({ id: 'h5', token: 't', name: 'JJ', joined: 0 });
+  for (let i = 0; i < 5; i++) lib.addBot(g5);
+  lib.startGame(g5, 'bot');
+  g5.state = { phase: 'accuse' }; g5.task = null; g5.votes = {}; g5.pots = { team: 685, mole: 1715 }; g5.botVotes = [];
+  const inn5 = g5.players.filter(p => p.id !== g5.mole);
+  lib.castVote(g5, inn5[0].id, g5.mole); lib.castVote(g5, inn5[1].id, g5.mole); lib.castVote(g5, inn5[2].id, g5.mole);
+  lib.castVote(g5, inn5[3].id, inn5[4].id); lib.castVote(g5, inn5[4].id, inn5[3].id); lib.castVote(g5, g5.mole, inn5[0].id);
+  if (g5.status !== 'finished') lib.closeVote(g5);
+  check(g5.outcome.winner === 'team' && /3 votes/.test(g5.outcome.reason), '3 of 6 on the Mole: team wins despite the smaller pot');
 }
 
 

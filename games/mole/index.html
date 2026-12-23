@@ -459,7 +459,7 @@
               <p><b>Four tasks</b>, each on a clock, and <b>a point a second</b>. Every player's phone holds part of the solution. Every second you take goes to the <b style="color:var(--mole)">Mole</b>; every second left when you solve it goes to the <b class="gold">Team</b>. Fail, and the Mole takes the whole clock.</p>
               <p><b>One player is the Mole.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
               <p><b>Every sabotage leaves a trace.</b> Somewhere in each round, something small points at the Mole: a letter, a number, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
-              <p><b>At the end, vote.</b> A majority on the Mole wins it for the team no matter the score. A majority on an innocent hands the game to the Mole. No majority, and the bigger pot wins (ties to the Mole).</p>
+              <p><b>At the end, vote.</b> Whoever gets the most votes is accused. If that is the Mole, the team wins no matter the score. If it is an innocent, the Mole wins. A tie at the top accuses nobody, and the bigger pot wins (ties to the Mole).</p>
               <p class="small">Shared screen: open <b>${esc(location.origin + location.pathname)}?tv=CODE</b> on a TV browser.</p>
               <p class="small">Testing alone? Host a room and add bots in the lobby. They play every task and vote, and one of them can be the Mole.</p>
             </div>
@@ -1124,7 +1124,7 @@
           <div class="pots"><div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div></div>
         </div>
         <div class="panel shared"><h3>Shared screen</h3>
-          <p><b>${voted.size} of ${g.players.length}</b> have voted. More than half on one name decides the game. No majority and the bigger pot wins.</p>
+          <p><b>${voted.size} of ${g.players.length}</b> have voted. The most votes on one name decides the game. A tie at the top, and the bigger pot wins.</p>
           <div style="margin-top:8px">${list}</div>
           ${isHost(g) ? `<button class="small" style="margin-top:10px" onclick="doAction('closeVote')">Close the vote now</button>` : ''}
         </div>

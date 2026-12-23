@@ -30,10 +30,11 @@ and chooses what to show or say. Nobody can see what anyone else's phone says.
 
 After the last task everyone votes for who they think the Mole is.
 
-- A majority (more than half of all players) on the right person: **Team wins**,
+- The name with the most votes is accused. If it is the Mole: **Team wins**,
   whatever the pots say.
-- A majority on the wrong person: **Mole wins**, whatever the pots say.
-- No majority: the bigger pot wins. A tie goes to the Mole.
+- If it is an innocent: **Mole wins**, whatever the pots say.
+- A tie at the top accuses nobody: the bigger pot wins. A tie there goes to
+  the Mole.
 
 The Mole votes too and can push the room toward a wrong accusation.
 

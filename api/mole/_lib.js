@@ -1301,18 +1301,19 @@ export function closeVote(game) {
 function resolveVote(game) {
   const tally = {};
   Object.values(game.votes).forEach(t => { tally[t] = (tally[t] || 0) + 1; });
-  const n = game.players.length;
-  let accused = null;
-  for (const [pid, c] of Object.entries(tally)) if (c > n / 2) accused = pid;
+  // The name with the most votes is the accused. A tie at the top accuses nobody.
+  const top = Math.max(0, ...Object.values(tally));
+  const leaders = Object.keys(tally).filter(pid => tally[pid] === top);
+  const accused = top > 0 && leaders.length === 1 ? leaders[0] : null;
   let winner, reason;
   if (accused && accused === game.mole) {
-    winner = 'team'; reason = 'The group correctly named the Mole.';
+    winner = 'team'; reason = `The group named the Mole with ${top} vote${top > 1 ? 's' : ''}.`;
   } else if (accused) {
     winner = 'mole'; reason = `The group accused ${playerById(game, accused).name}, who was innocent.`;
-  } else if (game.pots.team > game.pots.mole) {
-    winner = 'team'; reason = 'No majority. The Team pot was bigger.';
   } else {
-    winner = 'mole'; reason = game.pots.team === game.pots.mole ? 'No majority and the pots were tied. Ties go to the Mole.' : 'No majority. The Mole pot was bigger.';
+    const split = top > 0 ? 'The vote was split with no name on top.' : 'Nobody voted.';
+    if (game.pots.team > game.pots.mole) { winner = 'team'; reason = `${split} The Team pot was bigger.`; }
+    else { winner = 'mole'; reason = game.pots.team === game.pots.mole ? `${split} The pots were tied, and ties go to the Mole.` : `${split} The Mole pot was bigger.`; }
   }
   game.outcome = { winner, reason, accused, tally, tells: tellLines(game) };
   game.state = { phase: 'gameOver' };
