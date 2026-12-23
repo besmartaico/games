@@ -241,7 +241,8 @@ lib.beginTask(game);
 leakCheck('reindeer');
 {
   let total = 0, plainShape = true, moleMenus = 0, moleBad = 0;
-  const words = /\b(behind|half|spot|apart|not)\b/;
+  const seatR = game.players.find(p => p.id === mole).seat, tellDeer = game.task.secret.order[(seatR - 1) % 9];
+  check(game.task.secret.tellDeer === tellDeer, `the trace reindeer is the one standing in the Mole's seat number (#${seatR}: ${tellDeer})`);
   for (const p of game.players) {
     const clues = lib.redactState(game, p.id).you.task.clues;
     total += clues.length;
@@ -250,34 +251,36 @@ leakCheck('reindeer');
       if (!c.options) continue;
       moleMenus++;
       const ok = c.options.length === 2 && c.options.filter(o => o.kind === 'full').length === 1 && c.options.filter(o => o.kind === 'soft').length === 1
-        && c.options.find(o => o.kind === 'full').text === c.text && words.test(c.options.find(o => o.kind === 'soft').text) && c.read === null;
+        && c.options.find(o => o.kind === 'full').text === c.text && c.options.find(o => o.kind === 'soft').text.includes(tellDeer) && c.text.includes(tellDeer) && c.read === null;
       if (!ok) moleBad++;
     }
   }
   check(total >= 10, `${total} facts dealt to 5 players (at least 2 each)`);
   check(plainShape, 'innocents hold plain true facts with no menu');
-  check(moleBad === 0, `mole's ${moleMenus} menus each offer the full fact and one padded fact that uses a tell word`);
+  check(moleBad === 0, `mole's ${moleMenus} menus each offer the full fact and one padded fact, both about ${tellDeer}`);
   check(!JSON.stringify(lib.redactState(game, null).task.pub).includes('fact'), 'nothing about the facts reaches the shared screen');
-  // No dealt fact ever uses a tell word: the padded wording is unique to the Mole.
-  const dealt = game.players.flatMap(p => game.task.perPlayer[p.id].clues.map(c => c.text));
-  check(dealt.every(tx => !words.test(tx)), 'no dealt fact uses a tell word (behind, half, spot, apart, not)');
+  // The wording gives nothing away: dealt facts and padded facts draw on the same phrasings.
+  // Across a batch of fresh deals, innocents' facts use the padded vocabulary too.
+  {
+    const words = /\b(behind|half|spot|spots|apart|not)\b/;
+    let inn = 0, hit = 0;
+    for (let k = 0; k < 12; k++) {
+      const gk = lib.newGame({ id: 'hk', token: 't', name: 'K', joined: 0 }); for (let i = 0; i < 5; i++) lib.addBot(gk);
+      lib.startGame(gk, 'host'); lib.beginTasks(gk); gk.taskIdx = -1; gk.task = { status: 'result' }; gk.taskPlan = ['reindeer']; lib.nextTask(gk); lib.beginTask(gk);
+      gk.players.filter(p => p.id !== gk.mole).forEach(p => gk.task.perPlayer[p.id].clues.forEach(c => { inn++; if (words.test(c.text)) hit++; }));
+    }
+    check(hit / inn > 0.2, `innocents' facts use the padded vocabulary too (${hit} of ${inn} across 12 deals say behind/half/spot/apart/not)`);
+  }
   check(moleMenus >= 1, `the Mole always holds at least one fact with a padded form (${moleMenus} here)`);
   // Every padded fact is true: evaluate it against the real order.
   {
     const pos = {}; game.task.secret.order.forEach((n, i) => { pos[n] = i + 1; });
-    const softTrue = (tx) => {
-      let m;
-      if ((m = tx.match(/^(\w+) is somewhere behind (\w+)\.$/))) return pos[m[1]] > pos[m[2]];
-      if ((m = tx.match(/^(\w+) is not leading the sleigh\.$/))) return pos[m[1]] !== 1;
-      if ((m = tx.match(/^(\w+) is somewhere in the front half\.$/))) return pos[m[1]] <= 4;
-      if ((m = tx.match(/^(\w+) is somewhere in the back half\.$/))) return pos[m[1]] >= 6;
-      if ((m = tx.match(/^(\w+) is in an odd-numbered spot\.$/))) return pos[m[1]] % 2 === 1;
-      if ((m = tx.match(/^(\w+) and (\w+) are not next to each other\.$/))) return Math.abs(pos[m[1]] - pos[m[2]]) > 1;
-      if ((m = tx.match(/^(\w+) and (\w+) are at most two apart\.$/))) return Math.abs(pos[m[1]] - pos[m[2]]) <= 2;
-      return false;
-    };
+    const defs = game.task.secret.defsByText;
     const softs = game.task.perPlayer[mole].clues.filter(c => c.options).map(c => c.options.find(o => o.kind === 'soft').text);
-    check(softs.every(softTrue), `every padded fact is true against the real order (${softs.length} checked)`);
+    check(softs.every(tx => defs[tx] && lib.evalClue(defs[tx], pos)), `every padded fact is true against the real order (${softs.length} checked)`);
+    const fulls = game.players.flatMap(p => game.task.perPlayer[p.id].clues.map(c => defs[c.text]));
+    check(fulls.every(Boolean) && lib.countSolutions(fulls, 2) === 1, 'every dealt fact has a definition and together they leave one lineup');
+    check(!JSON.stringify(lib.redactState(game, innocent)).includes('defsByText') && !JSON.stringify(lib.redactState(game, innocent)).includes('tellDeer'), 'fact definitions and the trace reindeer stay server-side');
   }
   expectThrow(() => lib.markRead(game, innocent, 0, 0), 'innocents cannot mark lines');
   {
@@ -303,7 +306,7 @@ leakCheck('reindeer');
   {
     const hadMenu = game.task.perPlayer[mole].clues.some(c => c.options);
     const tell = game.tells[1];
-    check(tell.type === 'reindeer' && (hadMenu ? (tell.strength === 1 && tell.detail.padded.length === 1 && words.test(tell.detail.padded[0])) : tell.strength === 0), hadMenu ? 'reindeer tell: one padded fact, quoted' : 'reindeer tell: nothing to pad this deal');
+    check(tell.type === 'reindeer' && (hadMenu ? (tell.strength === 1 && tell.detail.padded.length === 1 && tell.detail.padded[0].includes(tellDeer) && tell.detail.tellDeer === tellDeer && tell.detail.pos === game.task.secret.order.indexOf(tellDeer) + 1) : tell.strength === 0), hadMenu ? 'reindeer tell: one padded fact, quoted' : 'reindeer tell: nothing to pad this deal');
   }
   check(!JSON.stringify(lib.redactState(game, innocent)).includes('"tells"') && !JSON.stringify(lib.redactState(game, null)).includes('"tells"'), 'tells hidden before game over');
 }

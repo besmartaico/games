@@ -73,10 +73,16 @@ The Mole cannot read a false fact (one wrong fact would wreck the puzzle).
 Where a fact has a softer form, the Mole's phone offers two lines, both true:
 the full fact, or a padded one that says less ("Comet is directly in front of
 Vixen" → "Vixen is somewhere behind Comet"; "Dasher is in position 2" →
-"Dasher is somewhere in the front half"). Padding drains information from the
-puzzle without breaking it, so the table ends up with several candidate
+"Dasher is in one of the first four spots"). Padding drains information from
+the puzzle without breaking it, so the table ends up with several candidate
 lineups and has to spend checks. The Mole taps the line they read. They can
 also simply read slowly, or not at all.
+
+Every fact, dealt or padded, is phrased from the same pool of two or three
+wordings ("directly behind", "in spot 4", "3 apart", "not in an odd-numbered
+spot", "in the front half"), so no word marks a line as padded. Weak fact
+shapes (front or back half, not next to each other, not leading) are dealt to
+innocents too.
 
 ### 3. Sketch the Suspect (8 minutes)
 A line of ten faces is on the shared screen from the start, numbered 1 to 10.
@@ -116,7 +122,7 @@ shown with names, so a crude sabotage is remembered.
 Like the TV show, every sabotage leaves a small trace that points at the Mole. Nothing points at a Mole who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
 
 - **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
-- **Reindeer:** a padded fact uses words no dealt fact ever uses: "behind", "half", "spot", "apart", or a "not". Nobody is told. Read every fact in full and there is no trace. The deal guarantees the Mole at least one fact with a padded form.
+- **Reindeer:** the Mole can pad only facts about the reindeer that stands in the Mole's seat number, and the padded line still names it. Solve the lineup, note which reindeer every padded fact was about, and read its position off the harness. Read every fact in full and there is no trace.
 - **Suspect:** the Mole's padded lines lean on the suspect whose line number matches the Mole's seat number ("has the same scarf as suspect #3"), and that suspect is never the thief. Read every statement in full and there is no trace.
 - **Telephone:** when the Mole describes, they are offered three ready-made decoys, each beginning with a word that starts with the Mole's initial. Drawing leaves no trace.
 

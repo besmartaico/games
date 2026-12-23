@@ -571,25 +571,39 @@ function evalClue(c, pos) {
     case 'between': return Math.abs(pos[c.a] - pos[c.b]) === c.k + 1;
     case 'parity': return (pos[c.a] % 2 === 0) === c.even;
     case 'next': return Math.abs(pos[c.a] - pos[c.b]) === 1;
+    case 'half': return c.front ? pos[c.a] <= 4 : pos[c.a] >= 6;
+    case 'notfront': return pos[c.a] !== 1;
+    case 'notnext': return Math.abs(pos[c.a] - pos[c.b]) >= 2;
+    case 'within2': return Math.abs(pos[c.a] - pos[c.b]) <= 2;
     default: return false;
   }
 }
 
+// Every fact has two or three phrasings and the choice (c.w) is made when the fact is dealt.
+// The phrasings share one vocabulary (behind, spot, apart, half, not...), so no word gives
+// away whether a line was dealt in full or padded by the Mole.
+const WORDINGS = {
+  slot: [c => `${c.a} is in position ${c.k}.`, c => `${c.a} is in spot ${c.k}.`],
+  front: [c => `${c.a} is at the very front, leading the sleigh.`, c => `${c.a} is in spot 1.`, c => `${c.a} is leading the sleigh.`],
+  back: [c => `${c.a} is at the very back, in position 9.`, c => `${c.a} is last in line, in spot 9.`],
+  dahead: [c => `${c.a} is directly in front of ${c.b}.`, c => `${c.b} is directly behind ${c.a}.`, c => `${c.a} and ${c.b} are side by side, ${c.a} in front.`],
+  ahead: [c => `${c.a} is somewhere ahead of ${c.b}.`, c => `${c.b} is somewhere behind ${c.a}.`, c => `${c.a} is closer to the front than ${c.b}.`],
+  between: [c => `Exactly ${c.k} reindeer stand between ${c.a} and ${c.b}.`, c => `${c.a} and ${c.b} are ${c.k + 1} apart.`],
+  parity: [c => `${c.a} is in an ${c.even ? 'even' : 'odd'}-numbered position.`, c => `${c.a} is not in an ${c.even ? 'odd' : 'even'}-numbered spot.`],
+  next: [c => `${c.a} and ${c.b} are right next to each other.`, c => `${c.a} and ${c.b} are 1 apart.`, c => `Nobody stands between ${c.a} and ${c.b}.`],
+  half: [c => `${c.a} is somewhere in the ${c.front ? 'front' : 'back'} half, spot${c.front ? 's 1 to 4' : 's 6 to 9'}.`, c => `${c.a} is in one of the ${c.front ? 'first' : 'last'} four spots.`],
+  notfront: [c => `${c.a} is not leading the sleigh.`, c => `${c.a} is not in spot 1.`, c => `Somebody is ahead of ${c.a}.`],
+  notnext: [c => `${c.a} and ${c.b} are not next to each other.`, c => `At least one reindeer stands between ${c.a} and ${c.b}.`],
+  within2: [c => `${c.a} and ${c.b} are at most two apart.`, c => `No more than one reindeer stands between ${c.a} and ${c.b}.`]
+};
 function clueText(c) {
-  switch (c.t) {
-    case 'slot': return `${c.a} is in position ${c.k}.`;
-    case 'front': return `${c.a} is at the very front, leading the sleigh.`;
-    case 'back': return `${c.a} is at the very back, in position 9.`;
-    case 'dahead': return `${c.a} is directly in front of ${c.b}.`;
-    case 'ahead': return `${c.a} is somewhere ahead of ${c.b}.`;
-    case 'between': return `Exactly ${c.k} reindeer stand between ${c.a} and ${c.b}.`;
-    case 'parity': return `${c.a} is in an ${c.even ? 'even' : 'odd'}-numbered position.`;
-    case 'next': return `${c.a} and ${c.b} are right next to each other.`;
-    default: return '';
-  }
+  const list = WORDINGS[c.t];
+  if (!list) return '';
+  return list[(c.w || 0) % list.length](c);
 }
+function worded(c) { return Object.assign({}, c, { w: Math.floor(Math.random() * (WORDINGS[c.t] || [0]).length) }); }
 
-function clueKey(c) { return clueText(c); }
+function clueKey(c) { return [c.t, c.a, c.b || '', c.k || '', c.even == null ? '' : c.even, c.front == null ? '' : c.front].join('|'); }
 
 function randomClue(type) {
   const a = pick(REINDEER);
@@ -608,6 +622,7 @@ function randomClue(type) {
   }
 }
 
+export { evalClue };
 export function countSolutions(clues, limit = 2) {
   const names = REINDEER;
   const pos = {};
@@ -654,9 +669,14 @@ export function generateReindeerPuzzle(playerCount) {
       const gap = Math.abs(pos[a] - pos[b]) - 1;
       if (gap >= 1 && gap <= 3 && a < b) pool.push({ t: 'between', a, b, k: gap });
       if (gap === 0 && a < b) pool.push({ t: 'next', a, b });
+      if (gap >= 1 && a < b) pool.push({ t: 'notnext', a, b });
+      if (gap <= 1 && a < b) pool.push({ t: 'within2', a, b });
     }
+    if (pos[a] <= 4) pool.push({ t: 'half', a, front: true });
+    if (pos[a] >= 6) pool.push({ t: 'half', a, front: false });
+    if (pos[a] !== 1) pool.push({ t: 'notfront', a });
   }
-  const caps = { slot: 2, ahead: 3, parity: 3 };
+  const caps = { slot: 2, ahead: 3, parity: 3, half: 2, notnext: 2, within2: 1, notfront: 1 };
   const counts = {};
   let chosen = [];
   for (const c of shuffle(pool)) {
@@ -695,44 +715,70 @@ export function generateReindeerPuzzle(playerCount) {
 
 
 function buildReindeer(game, task) {
-  const puzzle = generateReindeerPuzzle(game.players.length);
-  task.secret = { order: puzzle.order };
-  task.pub = { names: [...REINDEER] };
-  task.board = { order: new Array(9).fill(null) };
-  // Deal round-robin; reshuffle so the Mole holds at least one fact that has a padded form.
-  let order = shuffle(game.players.map(p => p.id));
-  for (let tries = 0; tries < 30; tries++) {
-    const mi = order.indexOf(game.mole);
-    if (mi < 0 || puzzle.clues.some((c, i) => i % order.length === mi && softenClue(c))) break;
-    order = shuffle(order);
-  }
-  game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
-  // Every fact is true and stays on its owner's phone, to be read aloud. The Mole alone may read
-  // a padded version instead: still true, but it says less. Some facts have no padded form.
-  puzzle.clues.forEach((c, i) => {
-    const pid = order[i % order.length];
-    const clue = { text: clueText(c) };
-    if (pid === game.mole) {
-      const soft = softenClue(c);
-      if (soft) { clue.options = [{ text: clue.text, kind: 'full' }, { text: soft, kind: 'soft' }]; clue.read = null; }
+  const seat = (playerById(game, game.mole) || {}).seat || 1;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const puzzle = generateReindeerPuzzle(game.players.length);
+    const tellDeer = puzzle.order[(seat - 1) % 9]; // the reindeer standing in the Mole's seat number
+    const clues = puzzle.clues.map(worded);
+    // A fact can be padded only if it is about the tell reindeer and the padded line still names it.
+    const padFor = (c) => {
+      const p = softenClue(c);
+      return p && [p.a, p.b].includes(tellDeer) && [c.a, c.b].includes(tellDeer) ? worded(p) : null;
+    };
+    const paddable = clues.map((c, i) => padFor(c) ? i : -1).filter(i => i >= 0);
+    if (!paddable.length) continue;
+    // Deal round-robin; make sure the Mole's hand holds at least one paddable fact.
+    let order = shuffle(game.players.map(p => p.id));
+    let mi = order.indexOf(game.mole);
+    let ok = false;
+    for (let tries = 0; tries < 40 && !ok; tries++) {
+      ok = paddable.some(i => i % order.length === mi);
+      if (!ok) { order = shuffle(order); mi = order.indexOf(game.mole); }
     }
-    task.perPlayer[pid].clues.push(clue);
-  });
+    if (!ok) {
+      // Swap one paddable fact into a Mole slot.
+      const from = paddable[0];
+      const to = clues.findIndex((_, i) => i % order.length === mi);
+      if (to < 0) continue;
+      [clues[from], clues[to]] = [clues[to], clues[from]];
+    }
+    task.secret = { order: puzzle.order, tellDeer, defsByText: {} };
+    task.pub = { names: [...REINDEER] };
+    task.board = { order: new Array(9).fill(null) };
+    game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
+    clues.forEach((c, i) => {
+      const pid = order[i % order.length];
+      const clue = { text: clueText(c) };
+      task.secret.defsByText[clue.text] = c;
+      if (pid === game.mole) {
+        const soft = padFor(c);
+        if (soft) {
+          const st = clueText(soft);
+          task.secret.defsByText[st] = soft;
+          clue.options = [{ text: clue.text, kind: 'full' }, { text: st, kind: 'soft' }];
+          clue.read = null;
+        }
+      }
+      task.perPlayer[pid].clues.push(clue);
+    });
+    return;
+  }
+  throw new Error('Could not deal a reindeer puzzle');
 }
 
-// A padded fact is implied by the full one, so it is always true. Each uses a word no dealt fact
-// ever uses (behind, half, spot, apart, not): that wording is the round's quiet tell.
+// A padded fact is implied by the full one, so it is always true, and it is worded from the
+// same phrasings every dealt fact uses. The only trace it leaves is which reindeer it is about.
 export function softenClue(c) {
   switch (c.t) {
-    case 'dahead': return `${c.b} is somewhere behind ${c.a}.`;
-    case 'ahead': return `${c.b} is not leading the sleigh.`;
-    case 'slot': return c.k <= 4 ? `${c.a} is somewhere in the front half.` : c.k >= 6 ? `${c.a} is somewhere in the back half.` : `${c.a} is in an odd-numbered spot.`;
-    case 'front': return `${c.a} is somewhere in the front half.`;
-    case 'back': return `${c.a} is somewhere in the back half.`;
-    case 'between': return `${c.a} and ${c.b} are not next to each other.`;
-    case 'next': return `${c.a} and ${c.b} are at most two apart.`;
-    case 'parity': return c.even ? `${c.a} is not leading the sleigh.` : null; // odd has nothing softer worth saying
-    default: return null;
+    case 'dahead': return { t: 'ahead', a: c.a, b: c.b };
+    case 'ahead': return { t: 'notfront', a: c.b };
+    case 'slot': return c.k <= 4 ? { t: 'half', a: c.a, front: true } : c.k >= 6 ? { t: 'half', a: c.a, front: false } : { t: 'parity', a: c.a, even: false };
+    case 'front': return { t: 'half', a: c.a, front: true };
+    case 'back': return { t: 'half', a: c.a, front: false };
+    case 'between': return { t: 'notnext', a: c.a, b: c.b };
+    case 'next': return { t: 'within2', a: c.a, b: c.b };
+    case 'parity': return c.even ? { t: 'notfront', a: c.a } : null;
+    default: return null; // the weak kinds have nothing softer worth saying
   }
 }
 
@@ -1104,7 +1150,8 @@ function recordTell(game, t) {
     const padded = clues.filter(c => c.options && c.read != null && c.options[c.read].kind === 'soft').map(c => c.options[c.read].text);
     const unmarked = clues.filter(c => c.options && c.read == null).length;
     rec.strength = padded.length;
-    rec.detail = { padded, unmarked, dealt: clues.length, seat };
+    const pos = (t.secret.order || []).indexOf(t.secret.tellDeer) + 1;
+    rec.detail = { padded, unmarked, dealt: clues.length, seat, tellDeer: t.secret.tellDeer || null, pos };
   } else if (t.type === 'suspect') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const padded = [], unmarked = [];
@@ -1148,7 +1195,7 @@ function tellLines(game) {
       how = nS ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.${nL ? ' A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.' : ''}` : nL ? 'A padded clue says "somewhere", "within" or "half". No dealt clue ever does. Who read one?' : 'No sabotage, no letters, no trace.';
     } else if (r.type === 'reindeer') {
       what = r.strength ? `The Mole padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every fact in full.');
-      how = r.strength ? 'A padded fact uses words no dealt fact ever uses: "behind", "half", "spot", "apart", or a "not". Who read those?' : 'Nothing padded, nothing to hear.';
+      how = r.strength ? (d.tellDeer ? `Every padded fact the Mole read was about ${d.tellDeer}, who stood in position ${d.pos}. ${name} was seat #${seat}. The words gave nothing away; the reindeer did.` : 'Recorded by an older build: the wording was the trace.') : 'Nothing padded, nothing to find.';
     } else if (r.type === 'suspect') {
       what = r.strength ? `The Mole read ${r.strength} padded clue${r.strength > 1 ? 's' : ''}, true but ruling out fewer faces: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every clue in full.');
       how = r.strength ? (d.named ? `${d.named === r.strength ? 'Every one of them' : `${d.named} of them`} leaned on suspect #${(d.tellIdx || 0) + 1}, who was never the culprit. ${name} was seat #${seat}.` : 'They named no one; the only trace is that they ruled out less than the clues around them.') : 'No padding, no pointer.';
