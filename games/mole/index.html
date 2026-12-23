@@ -555,13 +555,19 @@
         <div class="seated">${playersHtml(g)}</div>
       </div>`;
     }
+    // Host-only rehearsal control: deal the current task again from scratch on a fresh clock.
+    function restartBtn() { return `<button class="small" title="Deal this task again from scratch" onclick="restartTask()">↻ Redeal</button>`; }
+    async function restartTask() {
+      if (!confirm('Deal this task again from scratch? The clock resets and anything placed is lost.')) return;
+      try { await doAction('restartTask'); ui.suspectPick = null; ui.optionPick = null; ui.crossed = []; ui.crossedTask = -1; ui.slotsTask = -1; ui.slots = null; ui.bench = {}; ui.locked = []; ui.clueTicks = {}; ui.noteChoice = {}; toast('Dealt again.'); } catch (e) {}
+    }
     // Host-only rehearsal control: freezes the clock, the bots and every deadline on the server.
     function pauseBtn(g) {
       const t = g.task;
       if (TV || !isHost(g) || !t || t.status !== 'active') return '';
-      return t.pausedAt
+      return (t.pausedAt
         ? `<button class="small primary" onclick="doAction('resume')">▶ Resume</button>`
-        : `<button class="small" onclick="doAction('pause')">⏸ Pause</button>`;
+        : `<button class="small" onclick="doAction('pause')">⏸ Pause</button>`) + restartBtn();
     }
     function floatbarHtml(g) {
       const t = g.task; if (!t || t.status !== 'active') return '';
@@ -1082,7 +1088,7 @@
           <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Mole +${r.molePts}</span></div>
         </div>
         <div class="panel shared">${detail}</div>
-        ${isHost(g) ? `<button class="primary" onclick="doAction('nextTask')">${g.taskIdx + 1 < g.taskCount ? 'Next task' : 'Time to vote'}</button>` : ''}`;
+        ${isHost(g) ? `<button class="primary" onclick="doAction('nextTask')">${g.taskIdx + 1 < g.taskCount ? 'Next task' : 'Time to vote'}</button><div class="center" style="margin-top:8px">${restartBtn()}</div>` : ''}`;
     }
 
     // ----- Accusation -----

@@ -1049,7 +1049,7 @@ export function telephoneInputFor(t) {
 function recordTell(game, t) {
   const mole = playerById(game, game.mole);
   const seat = mole ? mole.seat : 0;
-  const rec = { type: t.type, title: t.title, strength: 0, detail: {} };
+  const rec = { idx: game.taskIdx, type: t.type, title: t.title, strength: 0, detail: {} };
   if (t.type === 'carol') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const padded = clues.filter(c => c.options && c.read != null && c.options[c.read].kind === 'soft').map(c => c.options[c.read].text);
@@ -1121,6 +1121,23 @@ export function requireActive(game, type) {
 }
 
 // Host pause for rehearsals: the clock, the bots and every deadline stand still.
+// Host-only rehearsal control: throw the current task away and deal it again from scratch,
+// on a fresh clock. If it had already finished, its points, history line and tell are
+// taken back first, so the game carries on as if the round had not happened.
+export function restartTask(game) {
+  const t = game.task;
+  if (!t || !game.state || game.state.phase !== 'task') throw new Error('No task to restart');
+  if (t.status === 'result') {
+    const h = game.history[game.history.length - 1];
+    if (h && h.idx === game.taskIdx) { game.pots.team -= h.teamPts; game.pots.mole -= h.molePts; game.history.pop(); }
+    const r = (game.tells || [])[game.tells.length - 1];
+    if (r && r.idx === game.taskIdx) game.tells.pop();
+  }
+  buildTask(game, t.type);
+  pushLog(game, `${game.task.title} dealt again from scratch.`);
+  return { ok: true };
+}
+
 export function pauseTask(game) {
   const t = game.task;
   if (!t || t.status !== 'active') throw new Error('No task running');

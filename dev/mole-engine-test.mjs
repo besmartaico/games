@@ -361,6 +361,21 @@ leakCheck('suspect');
   check(r.failed === true && game.task.result.molePts === game.task.duration && game.task.result.teamPts === 0, `a wrong pick with under 30 s left runs the clock out: mole takes the whole clock (${game.task.duration})`);
 }
 
+// Redeal: the host throws a finished round away; points, history and tell roll back, the task is dealt afresh.
+{
+  const potsBefore = JSON.stringify(game.pots), hist = game.history.length, tells = game.tells.length;
+  const oldLineup = JSON.stringify(game.task.pub.lineup);
+  lib.restartTask(game);
+  check(game.task.status === 'brief' && game.task.type === 'suspect' && JSON.stringify(game.task.pub.lineup) !== oldLineup, 'redeal: suspect round dealt again from scratch');
+  check(game.history.length === hist - 1 && game.tells.length === tells - 1, 'redeal: the finished round left history and tells');
+  const h = JSON.parse(potsBefore);
+  check(game.pots.team + game.pots.mole < h.team + h.mole, 'redeal: its points came out of the pots');
+  lib.beginTask(game);
+  game.task.startedAt = Date.now() - (game.task.duration - 10) * 1000;
+  r = lib.submitAnswer(game, { suspect: [...Array(10).keys()].find(i => i !== game.task.secret.culprit) });
+  check(r.failed === true && game.history.length === hist && game.tells.length === tells, 'redeal: the redealt round finishes and records once');
+}
+
 // Telephone
 lib.nextTask(game);
 check(game.task.type === 'telephone', 'fourth task is telephone');
