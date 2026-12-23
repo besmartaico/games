@@ -15,12 +15,14 @@ and chooses what to show or say. Nobody can see what anyone else's phone says.
 
 ## Scoring
 
-- Every task is worth 100 points and has a time limit.
-- Solve it fast and most of the 100 goes to the **Team pot**. Solve it slowly
+- Every task has a time limit and is worth **a point a second**: a six-minute task is worth 360.
+- Every second the group uses goes to the **Mole pot**; every second left when they solve it goes to the **Team pot**. Fail, and the Mole takes the whole clock.
+- Name That Carol has unlimited guesses, but each wrong guess costs 30 seconds (so the short carol list cannot be brute-forced). The other tasks allow two tries, because six-option answers would otherwise be clicked through.
+- Solve it fast and most of the points go to the **Team pot**. Solve it slowly
   and most of it goes to the **Mole pot**. The split is linear: finishing at
   exactly half time is 50/50, so under half time the team is winning that task.
-- Fail the task (two wrong answers, or the clock runs out) and all 100 go to
-  the Mole.
+- Fail the task (out of tries, or the clock runs out) and the whole clock goes
+  to the Mole.
 - Both pots are on the shared screen all game.
 
 ## The accusation

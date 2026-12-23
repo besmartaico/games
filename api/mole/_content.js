@@ -9,7 +9,7 @@ export const TASK_META = {
   carol: {
     title: 'Name That Carol',
     duration: 360,
-    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Nobody can hear their own notes. Submit them, and once every note is in, a clue for each note appears on every phone. Use the clues to put the tiles in order on the shared screen, play the melody there (four plays only), and name the carol. Two tries.'
+    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Nobody can hear their own notes. Submit them, and once every note is in, a clue for each note appears on every phone. Use the clues to put the tiles in order on the shared screen, play the melody there (four plays only), and name the carol. Guess as often as you like, but every wrong guess costs 30 seconds.'
   },
   reindeer: {
     title: 'Reindeer Lineup',

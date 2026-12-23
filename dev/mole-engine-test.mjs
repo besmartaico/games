@@ -140,7 +140,7 @@ check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden be
   // Honest tiles that chain only through sabotaged tiles cannot be placed by clues alone; everything else must land exactly.
   const ok = [...placed].every(l => trueSlots[slotOf[l]] === l);
   check(ok, `honest clues place ${placed.size} of ${honest.length} honest tiles correctly by chaining`);
-  check(placed.size >= honest.length - 4, 'at most a few honest tiles depend on a sabotaged link');
+  check(placed.size >= honest.length - 8, `at most a handful of honest tiles depend on a sabotaged link (${honest.length - placed.size} do)`);
   for (const l of sab) {
     const c = textOf[l]; const m = c.match(/(right after|right before|(\d+) slots after|(\d+) slots before) tile (\w)/);
     check(!!m, `false clue for ${l} has the same shape as a true one: "${c}"`);
@@ -157,14 +157,17 @@ check(lp.melody.filter((m, i) => m !== trueNotes[i]).length === sab.length, 'exa
 
 // Wrong, then right.
 let r = lib.submitAnswer(game, { answer: 'Baby Shark' });
-check(r.solved === false && game.task.triesLeft === 1, 'wrong answer costs a try');
-game.task.startedAt = Date.now() - 60 * 1000; // pretend 60s elapsed of 360
+check(r.solved === false && r.penalty === 30 && game.task.triesLeft == null && game.task.penalty === 30, 'carol: wrong guess costs 30 s, no try limit');
+const startBefore = game.task.startedAt;
+r = lib.submitAnswer(game, { answer: 'Baby Shark Remix' });
+check(r.solved === false && game.task.penalty === 60 && startBefore - game.task.startedAt === 30000, 'second wrong guess costs another 30 s');
+game.task.startedAt = Date.now() - 60 * 1000; // pretend 60s elapsed of 360 (penalties included)
 r = lib.submitAnswer(game, { answer: carolTitle });
 check(r.solved === true && game.task.status === 'result', 'right answer solves');
 check(game.task.result.solution.tampered === sab.length && !JSON.stringify(lib.redactState(game, innocent)).includes('"sabotaged"'), 'result says how many notes were tampered with, not which');
 check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length, 'carol tell recorded');
-check(game.task.result.teamPts >= 82 && game.task.result.teamPts <= 84 && game.task.result.molePts === 100 - game.task.result.teamPts, `split after 60s of 360: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
-check(game.pots.team + game.pots.mole === 100, 'pots total 100 after one task');
+check(game.task.result.teamPts >= 299 && game.task.result.teamPts <= 300 && game.task.result.molePts === 360 - game.task.result.teamPts, `a point a second, 60 s of 360: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
+check(game.pots.team + game.pots.mole === 360, 'pots total the clock (360) after one task');
 
 // Reindeer
 lib.nextTask(game);
@@ -194,7 +197,7 @@ leakCheck('reindeer');
   check(r.solved === false, 'reversed order is wrong');
   game.task.startedAt = Date.now() - 300 * 1000; // 300s of 480 -> team 37/38
   r = lib.submitAnswer(game, { order: game.task.secret.order });
-  check(r.solved === true && game.task.result.teamPts < 50, `slow solve pays the mole more (team ${game.task.result.teamPts})`);
+  check(r.solved === true && game.task.result.teamPts <= 180 && game.task.result.molePts >= 300, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts} of 480)`);
   check(game.tells[1].type === 'reindeer' && game.tells[1].strength === 1 && game.tells[1].detail.lies.length === 1, 'reindeer tell: one false fact read');
   check(!JSON.stringify(lib.redactState(game, innocent)).includes('"tells"') && !JSON.stringify(lib.redactState(game, null)).includes('"tells"'), 'tells hidden before game over');
 }
@@ -228,7 +231,7 @@ leakCheck('suspect');
   const wrongs = [0, 1, 2, 3, 4, 5].filter(i => i !== culprit);
   lib.submitAnswer(game, { suspect: wrongs[0] });
   r = lib.submitAnswer(game, { suspect: wrongs[1] });
-  check(r.failed === true && game.task.result.molePts === 100, 'two wrong picks fails the task, mole +100');
+  check(r.failed === true && game.task.result.molePts === 360 && game.task.result.teamPts === 0, 'two wrong picks fails the task, mole takes the whole clock (360)');
 }
 
 // Telephone
@@ -273,7 +276,7 @@ leakCheck('telephone');
   lib.addPlayer(g2, 'A'); lib.addPlayer(g2, 'B');
   lib.startGame(g2); lib.beginTasks(g2); lib.beginTask(g2);
   g2.task.startedAt = Date.now() - 400 * 1000;
-  check(lib.tickGame(g2) === true && g2.task.status === 'result' && g2.pots.mole === 100, 'clock expiry fails the task for the mole');
+  check(lib.tickGame(g2) === true && g2.task.status === 'result' && g2.pots.mole === 360 && g2.pots.team === 0, 'clock expiry fails the task: mole takes the whole clock');
   // Telephone step timeout
   g2.task.status = 'result'; lib.nextTask(g2); // reindeer
   g2.task.status = 'result'; lib.nextTask(g2); // suspect

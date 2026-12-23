@@ -233,7 +233,8 @@ function buildTask(game, type) {
     status: 'brief',
     duration: meta.duration,
     startedAt: null,
-    triesLeft: 2,
+    triesLeft: type === 'carol' ? null : 2,   // carol: unlimited guesses, 30 s penalty each
+    penalty: 0,
     board: null,
     secret: {},
     pub: {},
@@ -265,10 +266,11 @@ export function beginTask(game) {
 
 function finishTask(game, solved, solution) {
   const t = game.task;
-  const seconds = Math.max(0, (Date.now() - t.startedAt) / 1000);
-  let teamPts = 0;
-  if (solved) teamPts = clamp(Math.round(100 * (1 - seconds / t.duration)), 0, 100);
-  const molePts = 100 - teamPts;
+  // A point a second: every second used (penalties included) goes to the Mole,
+  // every second left on the clock goes to the Team. A fail gives the Mole the whole clock.
+  const seconds = clamp(Math.round((Date.now() - t.startedAt) / 1000), 0, t.duration);
+  const teamPts = solved ? t.duration - seconds : 0;
+  const molePts = t.duration - teamPts;
   game.pots.team += teamPts;
   game.pots.mole += molePts;
   t.status = 'result';
@@ -277,7 +279,7 @@ function finishTask(game, solved, solution) {
   game.history.push({ idx: game.taskIdx, type: t.type, title: t.title, solved, seconds: Math.round(seconds), teamPts, molePts });
   pushLog(game, solved
     ? `${t.title} solved in ${Math.round(seconds)}s. Team +${teamPts}, Mole +${molePts}.`
-    : `${t.title} failed. Mole +100.`);
+    : `${t.title} failed. Mole +${molePts}.`);
 }
 
 export function nextTask(game) {
@@ -469,10 +471,20 @@ function carolClues(trueSlots) {
     clues[a] = a === first ? `Tile ${a} is the very first note.` : a === last ? `Tile ${a} is the last note.` : `Tile ${a} is in ${slotWord(slotOf[a])}.`;
     resolved.push(a);
   }
+  // At most two clues hang off any one non-anchor tile, so a single sabotaged
+  // tile cannot drag half the song with it.
+  // At most two clues hang off any one non-anchor tile, and no chain runs more than
+  // three links from an anchor, so a single sabotaged tile cannot drag half the song with it.
+  const refCount = {}, depth = {};
+  anchors.forEach(a => { depth[a] = 0; });
+  const usable = (r) => anchors.includes(r) || ((refCount[r] || 0) < 2 && depth[r] < 3);
   for (const l of shuffle(trueSlots.filter(x => !anchors.includes(x)))) {
     const s = slotOf[l];
-    const near = resolved.filter(r => Math.abs(slotOf[r] - s) <= 3);
-    const ref = pick(near.length ? near : resolved);
+    const ok = resolved.filter(usable);
+    const near = ok.filter(r => Math.abs(slotOf[r] - s) <= 3);
+    const ref = pick(near.length ? near : (ok.length ? ok : resolved));
+    refCount[ref] = (refCount[ref] || 0) + 1;
+    depth[l] = depth[ref] + 1;
     clues[l] = offsetText(l, ref, s - slotOf[ref]);
     resolved.push(l);
   }
@@ -963,6 +975,8 @@ export function requireActive(game, type) {
   return t;
 }
 
+export const WRONG_GUESS_PENALTY = 30;
+
 export function submitAnswer(game, payload) {
   const t = game.task;
   if (!t || t.status !== 'active') throw new Error('Task is not active');
@@ -987,8 +1001,19 @@ export function submitAnswer(game, payload) {
     finishTask(game, true, solutionFor(t));
     return { ok: true, solved: true };
   }
-  t.triesLeft -= 1;
   t.lastWrong = Date.now();
+  if (t.triesLeft == null) {
+    // Unlimited guesses, but each wrong one costs 30 seconds of clock (the clock may run out).
+    t.startedAt -= WRONG_GUESS_PENALTY * 1000;
+    t.penalty = (t.penalty || 0) + WRONG_GUESS_PENALTY;
+    pushLog(game, `Wrong guess on ${t.title}. ${WRONG_GUESS_PENALTY} seconds off the clock.`);
+    if (Date.now() > t.startedAt + t.duration * 1000) {
+      finishTask(game, false, solutionFor(t));
+      return { ok: true, solved: false, failed: true, penalty: WRONG_GUESS_PENALTY };
+    }
+    return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY };
+  }
+  t.triesLeft -= 1;
   if (t.triesLeft <= 0) {
     finishTask(game, false, solutionFor(t));
     return { ok: true, solved: false, failed: true };
@@ -1053,7 +1078,7 @@ export function redactState(game, viewerId) {
   if (t) {
     task = {
       type: t.type, title: t.title, brief: t.brief, status: t.status,
-      duration: t.duration, startedAt: t.startedAt, triesLeft: t.triesLeft,
+      duration: t.duration, startedAt: t.startedAt, triesLeft: t.triesLeft, penalty: t.penalty || 0,
       lastWrong: t.lastWrong || null,
       board: t.board, pub: t.pub, result: t.status === 'result' ? t.result : null
     };

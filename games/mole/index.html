@@ -399,7 +399,7 @@
           <details class="panel">
             <summary>How it works</summary>
             <div class="stack" style="margin-top:10px;font-size:14px;line-height:1.5">
-              <p><b>Four tasks</b>, each worth 100 points and each on a clock. Every player's phone holds part of the solution. Solve fast and the points go to the <b class="gold">Team</b>. Solve slowly or fail, and they go to the <b style="color:var(--mole)">Mole</b>.</p>
+              <p><b>Four tasks</b>, each on a clock, and <b>a point a second</b>. Every player's phone holds part of the solution. Every second you take goes to the <b style="color:var(--mole)">Mole</b>; every second left when you solve it goes to the <b class="gold">Team</b>. Fail, and the Mole takes the whole clock.</p>
               <p><b>One player is the Mole.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
               <p><b>Every sabotage leaves a trace.</b> Somewhere in each round, something small points at the Mole: a letter, a number, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
               <p><b>At the end, vote.</b> A majority on the Mole wins it for the team no matter the score. A majority on an innocent hands the game to the Mole. No majority, and the bigger pot wins (ties to the Mole).</p>
@@ -537,7 +537,7 @@
       return `<div class="panel shared">
           <h2>Up next: ${esc(t.title)}</h2>
           <p style="font-size:1.05em">${esc(t.brief)}</p>
-          <p class="small" style="margin-top:8px">Clock: ${fmt(t.duration)}. Under half time and the team wins the task's points. Fail it and the Mole takes all 100.</p>
+          <p class="small" style="margin-top:8px">Clock: ${fmt(t.duration)}, a point a second. Every second you use goes to the Mole, every second left goes to the Team. Fail it and the Mole takes all ${t.duration}.</p>
         </div>
         ${isHost(g) ? `<button class="primary" onclick="doAction('beginTask')">Begin. Start the clock</button>` : `<p class="center muted">The host starts the clock.</p>`}`;
     }
@@ -550,7 +550,10 @@
       if (t.type === 'telephone') return telephoneHtml(g);
       return '';
     }
-    function triesHtml(t) { return `<span class="small">${t.triesLeft} ${t.triesLeft === 1 ? 'try' : 'tries'} left${t.lastWrong ? ' · last answer was wrong' : ''}</span>`; }
+    function triesHtml(t) {
+      if (t.triesLeft == null) return `<span class="small">Wrong guesses cost 30 s${t.penalty ? ` · ${t.penalty} s lost so far` : ''}</span>`;
+      return `<span class="small">${t.triesLeft} ${t.triesLeft === 1 ? 'try' : 'tries'} left${t.lastWrong ? ' · last answer was wrong' : ''}</span>`;
+    }
 
     // ===== Audio =====
     function ctx() {
@@ -669,7 +672,7 @@
     }
     async function answerCarol() {
       const el = document.getElementById('answer-input'); const answer = (el.value || '').trim(); if (!answer) return;
-      try { const r = await doAction('answer', { answer }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Not it. One try left.', 'error'); el.value = ''; } } catch (e) {}
+      try { const r = await doAction('answer', { answer }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not it. 30 seconds off the clock.', 'error'); el.value = ''; } } catch (e) {}
     }
 
     // ===== Task: Reindeer =====
@@ -895,7 +898,7 @@
         <div class="chain">${s.chain.map((st, i) => `<div class="step"><div class="k">Step ${i + 1} · ${st.kind}</div>${st.content == null ? '<span class="muted">(skipped)</span>' : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div>`;
       return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">
           <div class="big">${r.solved ? 'SOLVED' : 'FAILED'}</div>
-          <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}` : (r.seconds >= t.duration ? 'the clock ran out' : 'out of tries')}</div>
+          <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}${t.penalty ? ` (incl. ${t.penalty} s of penalties)` : ''}` : (r.seconds >= t.duration ? 'the clock ran out' : 'out of tries')}</div>
           <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Mole +${r.molePts}</span></div>
         </div>
         <div class="panel shared">${detail}</div>
