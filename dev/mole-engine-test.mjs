@@ -297,9 +297,9 @@ leakCheck('reindeer');
   r = lib.submitAnswer(game, { order: nearly });
   check(r.correct === 7 && game.task.pub.lastCheck.correct === 7 && game.task.pub.lastCheck.n === 2, 'two swapped: 7 of 9 right, and the count is on the shared screen');
   check(!JSON.stringify(lib.redactState(game, null).task.pub.lastCheck).match(/Dasher|Dancer|Prancer|Vixen|Comet|Cupid|Donner|Blitzen|Rudolph/), 'the check never says which reindeer are right');
-  game.task.startedAt = Date.now() - 300 * 1000; // 300s of 480 -> team 37/38
+  game.task.startedAt = Date.now() - 600 * 1000; // 600 s of 900 -> team 300, mole 600
   r = lib.submitAnswer(game, { order: game.task.secret.order });
-  check(r.solved === true && game.task.result.teamPts <= 180 && game.task.result.molePts >= 300, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts} of 480)`);
+  check(r.solved === true && game.task.duration === 900 && game.task.result.teamPts <= 300 && game.task.result.molePts >= 600, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts} of 900)`);
   {
     const hadMenu = game.task.perPlayer[mole].clues.some(c => c.options);
     const tell = game.tells[1];

@@ -58,7 +58,7 @@ When the last note is in, the shared screen shows the empty slot strip (every sl
 
 The host drags tiles freely around the workbench to sort them and into the slots to build the melody (every screen mirrors the host's board), and can play what is on the board as often as they like (the TV plays the sound, the host's phone only when no TV is watching). The host can lock a placed tile (green padlock) so it cannot be dragged or bumped, and unlock it again; locks are shared to every screen. The carol cannot be named until every tile sits in its true slot (the server checks the board the host's phone sends with the name; a wrong board is refused with a count of how many notes stand in the right slot, shown on every screen, and without penalty). Then naming the carol solves the task; wrong names cost 30 seconds each. The result says how many notes were tampered with, never which, and shows the final board against the true order: green where a tile stood right, red with the right tile named where it did not.
 
-### 2. Reindeer Lineup (8 minutes)
+### 2. Reindeer Lineup (15 minutes)
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
 position"). Facts are read aloud; nothing is submitted and nothing is shown on

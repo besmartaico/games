@@ -13,7 +13,7 @@ export const TASK_META = {
   },
   reindeer: {
     title: 'Reindeer Lineup',
-    duration: 480,
+    duration: 900,
     brief: 'Nine reindeer stand in a secret order, 1 at the front. Each phone holds true facts about the order. Read your facts out loud, work it out together, and the host arranges the reindeer on the shared screen. Every wrong lineup costs 30 seconds, and the screen tells you how many reindeer were in the right spot.'
   },
   suspect: {
