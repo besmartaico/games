@@ -190,6 +190,10 @@
     .tiles .tile .lb { position: absolute; top: 3px; left: 7px; font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--gold); line-height: 1; }
     .tiles .tile .nbar { position: absolute; left: 6px; right: 6px; bottom: 7px; height: 8px; border-radius: 4px; background: var(--team); opacity: 0.85; }
     .tiles .tile.playing { background: #2b3b1f; }
+    .tiles .tile.name { width: 86px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+    .strip .tile-slot.wide { width: 86px; }
+    .strip .tile-slot.wide .n { top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--dim); }
+    .strip .tile-slot.wide .nbar { display: none; }
     .nbar.inline { display: inline-block; height: 8px; border-radius: 4px; background: var(--team); vertical-align: middle; }
     .floatbar { position: fixed; top: 8px; left: 50%; transform: translate(-50%, -140%); z-index: 15; display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 999px; background: #0f1a24ee; border: 1px solid var(--border); box-shadow: 0 6px 20px #0008; transition: transform .2s; }
     .floatbar.show { transform: translate(-50%, 0); }
@@ -671,9 +675,11 @@
           const ticks = ui.clueTicks[g.taskIdx] || (ui.clueTicks[g.taskIdx] = {});
           priv = `<div class="panel private"><h3>Your clues (private)</h3>
             <p class="small" style="margin-bottom:8px">${isMole
-              ? 'Read these aloud. The ones marked false came with your sabotaged notes: read them with a straight face.'
+              ? 'Read ONE line from each box aloud and tap the line you read. The green one is true; the red ones are a little off. Nobody else sees a menu.'
               : 'Read these aloud. Nobody else can see them. Tick each one once the table has it.'}</p>
-            <div class="clue-list">${yt.clues.map((c, i) => `<label class="${ticks[i] ? 'done' : ''}"><input type="checkbox" ${ticks[i] ? 'checked' : ''} onchange="ui.clueTicks[${g.taskIdx}][${i}]=this.checked;render(true)"><span>${c.lie ? '<span class="tag false">false</span> ' : ''}${esc(c.text)}</span></label>`).join('')}</div>
+            ${isMole
+              ? `<div class="stack" style="gap:8px">${yt.clues.map((c, ci) => `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.isTrue ? 'true' : 'false'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.isTrue ? 'true' : 'false'}">${c.read === oi ? 'read ✓' : (o.isTrue ? 'true' : 'false')}</span>${esc(o.text)}</button>`).join('')}</div>`).join('')}</div>`
+              : `<div class="clue-list">${yt.clues.map((c, i) => `<label class="${ticks[i] ? 'done' : ''}"><input type="checkbox" ${ticks[i] ? 'checked' : ''} onchange="ui.clueTicks[${g.taskIdx}][${i}]=this.checked;render(true)"><span>${esc(c.text)}</span></label>`).join('')}</div>`}
           </div>`;
         }
       }
@@ -684,12 +690,7 @@
           <p class="small" style="margin-top:8px">${pub.total} slots. A slot's width is the length of the note that belongs there.</p></div>`;
       }
       // Tiles are out: the host drags them around the workbench and into the slots; anyone can tap a tile to hear it.
-      if (host && ui.slotsTask !== g.taskIdx) {
-        ui.slots = [...((t.board && t.board.slots) || new Array(pub.total).fill(null))];
-        ui.bench = { ...((t.board && t.board.bench) || {}) };
-        ui.slotsTask = g.taskIdx;
-      }
-      const slots = host ? ui.slots : ((t.board && t.board.slots) || new Array(pub.total).fill(null));
+      const slots = boardSlots(g, pub.total);
       const placed = new Set(slots.filter(Boolean));
       const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot" data-i="${i}" style="width:${tileW(pub.beats[i])}px"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
       const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
@@ -703,6 +704,20 @@
       </div>`;
       return priv + shared;
     }
+    // The host's own drags are the source of truth on the host device (a poll can carry an older board);
+    // everyone else mirrors the server's copy.
+    function boardSlots(g, n) {
+      const t = g.task;
+      if (isHost(g)) {
+        if (ui.slotsTask !== g.taskIdx) {
+          ui.slots = [...((t.board && t.board.slots) || new Array(n).fill(null))];
+          ui.bench = { ...((t.board && t.board.bench) || {}) };
+          ui.slotsTask = g.taskIdx;
+        }
+        return ui.slots;
+      }
+      return (t.board && t.board.slots) || new Array(n).fill(null);
+    }
     async function submitNotes() { try { await doAction('submitNotes', { choices: ui.noteChoice }); ui.noteChoice = {}; } catch (e) {} }
 
     // Default workbench spots: a loose grid in tray order, the same on every screen until the host moves things.
@@ -713,18 +728,19 @@
     }
     function layoutTiles(g) {
       const board = document.getElementById('board'); if (!board) return;
-      const t = g.task, pub = t.pub, host = isHost(g);
+      const t = g.task, host = isHost(g);
       const slots = host ? ui.slots : ((t.board && t.board.slots) || []);
       const bench = host ? ui.bench : ((t.board && t.board.bench) || {});
       const be = document.getElementById('bench'); const slotEls = board.querySelectorAll('.tile-slot');
       const bw = be.clientWidth, bh = be.clientHeight;
-      board.querySelectorAll('.tiles .tile').forEach(el => {
+      const all = board.querySelectorAll('.tiles .tile');
+      all.forEach((el, di) => {
         if (ui.drag && ui.drag.el === el) return;
         const label = el.dataset.label; const si = slots.indexOf(label);
         let left, top;
         if (si >= 0 && slotEls[si]) { left = slotEls[si].offsetLeft; top = slotEls[si].offsetTop; }
         else {
-          const sp = bench[label] || defaultSpot(pub.tray.findIndex(x => x.label === label), pub.tray.length);
+          const sp = bench[label] || defaultSpot(di, all.length);
           left = be.offsetLeft + 8 + sp.x * Math.max(0, bw - 16 - el.offsetWidth);
           top = be.offsetTop + 8 + sp.y * Math.max(0, bh - 16 - el.offsetHeight);
         }
@@ -732,7 +748,8 @@
       });
     }
     function playTile(label) {
-      const g = state.game; const x = g && g.task && g.task.pub.tray.find(z => z.label === label); if (!x) return;
+      const g = state.game; if (!g || !g.task || g.task.type !== 'carol') return;
+      const x = g.task.pub.tray.find(z => z.label === label); if (!x) return;
       playNote(x.midi, x.beats);
       const el = document.querySelector(`.tiles .tile[data-label="${label}"]`);
       if (el) { el.classList.add('playing'); setTimeout(() => el.classList.remove('playing'), Math.max(200, x.beats * BEAT * 1000)); }
@@ -754,9 +771,11 @@
       if (over) over.classList.add('over');
     }
     function slotUnder(e, el) {
-      el.style.pointerEvents = 'none';
+      // Look through the whole tile layer, so dropping onto a slot that already holds a tile still finds the slot.
+      const layer = el.closest('.tiles');
+      if (layer) layer.style.pointerEvents = 'none';
       const under = document.elementFromPoint(e.clientX, e.clientY);
-      el.style.pointerEvents = '';
+      if (layer) layer.style.pointerEvents = '';
       return under && under.closest ? under.closest('.tile-slot') : null;
     }
     function tileCancel(e) { const d = ui.drag; if (!d) return; ui.drag = null; d.el.classList.remove('dragging'); render(true); }
@@ -792,35 +811,25 @@
     // ===== Task: Reindeer =====
     function reindeerHtml(g) {
       const t = g.task, host = isHost(g);
-      // The host's own taps are the source of truth on the host device; a poll can carry an older board.
-      if (host && ui.boardTask !== g.taskIdx) { ui.board = [...((t.board && t.board.order) || new Array(9).fill(null))]; ui.boardTask = g.taskIdx; }
-      const order = host ? ui.board : ((t.board && t.board.order) || new Array(9).fill(null));
-      const placed = new Set(order.filter(Boolean));
-      const bank = t.pub.names.filter(n => !placed.has(n));
+      const slots = boardSlots(g, 9);
+      const placed = new Set(slots.filter(Boolean));
       const clues = g.you && g.you.task && g.you.task.clues;
       const priv = clues ? `<div class="panel private"><h3>Your facts (private)</h3>
         <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read ONE line from each box aloud and tap the line you read. The green one is true; the red ones are not. Every lie leaves a trace.' : 'Read these out loud. They are all true.'}</p>
         <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
           ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.isTrue ? 'true' : 'false'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.isTrue ? 'true' : 'false'}">${c.read === oi ? 'read ✓' : (o.isTrue ? 'true' : 'false')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
+      const strip = `<div class="strip">${slots.map((n, i) => `<div class="tile-slot wide" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}</div>`).join('')}</div>`;
       const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
-        <div class="sleigh">${order.map((n, i) => `<div class="slot9 ${n ? 'filled' : ''} ${host && ui.chip && !n ? 'target' : ''}" ${host ? `onclick="slotTap(${i})"` : ''}><span class="n">${i + 1}</span><span class="nm">${n ? esc(n) : ''}</span></div>`).join('')}</div>
-        ${host ? `<div class="bank">${bank.map(n => `<button class="chip ${ui.chip === n ? 'selected' : ''}" onclick="chipTap('${n}')">${esc(n)}</button>`).join('')}</div>
-          <p class="small" style="margin-top:8px">Tap a reindeer, then a slot. Tap a placed reindeer to remove it.</p>
+        <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
+        ${host ? `<p class="small" style="margin-top:8px">Drag the reindeer around the workbench to sort them, and into the slots. Dropping on a full slot swaps the two.</p>
           <div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerReindeer()" ${placed.size === 9 ? '' : 'disabled'}>Submit the lineup</button>${triesHtml(t)}</div>`
           : `<p class="small" style="margin-top:8px">The host arranges the reindeer. ${triesHtml(t)}</p>`}
       </div>`;
       return priv + board;
     }
-    function boardOrder() { return [...(ui.board || new Array(9).fill(null))]; }
-    function chipTap(name) { ui.chip = ui.chip === name ? null : name; render(true); }
-    function slotTap(i) {
-      const order = boardOrder();
-      if (order[i]) { order[i] = null; }
-      else if (ui.chip) { order[i] = ui.chip; ui.chip = null; }
-      else return;
-      ui.board = order; render(true); syncBoard({ order });
-    }
+    // Board changes (tiles, sketch) go to the server at most four times a second; everyone else mirrors them.
     let boardTimer = null, boardPending = null;
     function syncBoard(board) {
       boardPending = board;
@@ -828,7 +837,7 @@
       boardTimer = setTimeout(async () => { boardTimer = null; const b = boardPending; boardPending = null; try { await api('action', Object.assign({}, state.session, { action: 'board', payload: { board: b } })); } catch (e) {} }, 250);
     }
     async function answerReindeer() {
-      try { const r = await doAction('answer', { order: boardOrder() }); if (r && !r.solved) toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not right. 30 seconds off the clock.', 'error'); } catch (e) {}
+      try { const r = await doAction('answer', { order: [...ui.slots] }); if (r && !r.solved) toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not right. 30 seconds off the clock.', 'error'); } catch (e) {}
     }
 
     // ===== Task: Suspect =====

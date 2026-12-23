@@ -437,18 +437,24 @@ function openClues(game, t) {
   }
   t.secret.tiles = tiles;
   t.secret.trueSlots = trueSlots;
-  const clues = carolClues(trueSlots);
-  for (const label of t.secret.sabotaged) clues[label] = falseCarolClue(label, trueSlots);
+  const structured = carolClues(trueSlots);
+  const clues = {}; for (const [l, c] of Object.entries(structured)) clues[l] = carolClueText(l, c);
   t.secret.clues = clues;
+  t.secret.clueDefs = structured;
   t.pub.tray = shuffle(Object.keys(tiles)).map(l => ({ label: l, beats: tiles[l].beats, midi: tiles[l].midi }));
   t.pub.cluesOpen = true;
-  // Each player's clues stay on their own phone, to be read aloud. The Mole sees which of theirs is false.
+  // Each player's clues stay on their own phone, to be read aloud. Every clue is true; the Mole
+  // alone gets a menu per clue: the true line plus two misleading ones that are only slightly off.
   for (const p of game.players) {
     const mine = t.perPlayer[p.id];
     mine.clues = t.secret.deal[p.id].map(s => {
       const label = trueSlots[s.pos];
       const c = { tile: label, text: clues[label] };
-      if (p.id === game.mole) c.lie = tiles[label].sab;
+      if (p.id === game.mole) {
+        const falses = falseCarolClues(label, structured[label], trueSlots, 2);
+        c.options = shuffle([{ text: clues[label], isTrue: true }, ...falses.map(f => ({ text: carolClueText(label, f), isTrue: false }))]);
+        c.read = null;
+      }
       return c;
     });
     mine.notes.forEach(n => { const s = t.secret.deal[p.id].find(x => x.n === n.n); n.tile = trueSlots[s.pos]; });
@@ -464,6 +470,58 @@ function offsetText(l, ref, d) {
   if (d > 1) return `Tile ${l} is ${d} slots after tile ${ref}.`;
   return `Tile ${l} is ${-d} slots before tile ${ref}.`;
 }
+// A clue is {kind:'first'|'last'|'slot'|'offset', slot?, ref?, d?}; these turn one into words and into the slot it implies.
+export function carolClueText(l, c) {
+  if (c.kind === 'first') return `Tile ${l} is the very first note.`;
+  if (c.kind === 'last') return `Tile ${l} is the last note.`;
+  if (c.kind === 'slot') return `Tile ${l} is in ${slotWord(c.slot)}.`;
+  return offsetText(l, c.ref, c.d);
+}
+export function carolClueSlot(c, slotOf, N) {
+  if (c.kind === 'first') return 0;
+  if (c.kind === 'last') return N - 1;
+  if (c.kind === 'slot') return c.slot;
+  return slotOf[c.ref] + c.d;
+}
+// Two misleading versions of a true clue, close enough to pass: one slot off, the direction
+// flipped, or the same distance measured from a neighbouring tile. Never the true slot.
+export function falseCarolClues(label, c, trueSlots, want = 2) {
+  const N = trueSlots.length;
+  const slotOf = {}; trueSlots.forEach((l, i) => { slotOf[l] = i; });
+  const mine = slotOf[label];
+  const cands = [];
+  if (c.kind === 'offset') {
+    for (const d of [c.d + 1, c.d - 1, -c.d, c.d + 2, c.d - 2]) if (d !== 0) cands.push({ kind: 'offset', ref: c.ref, d });
+    for (const k of [-2, -1, 1, 2]) {
+      const r2 = trueSlots[slotOf[c.ref] + k];
+      if (r2 && r2 !== label) cands.push({ kind: 'offset', ref: r2, d: c.d });
+    }
+  } else {
+    const s = carolClueSlot(c, slotOf, N);
+    for (const k of [-1, 1, -2, 2]) cands.push({ kind: 'slot', slot: s + k });
+    for (const k of [-2, -1, 1, 2]) {
+      const r = trueSlots[s + k];
+      if (!r || r === label) continue;
+      for (const off of [-1, 1]) if (off - k !== 0) cands.push({ kind: 'offset', ref: r, d: off - k }); // one slot off, measured from a neighbour
+    }
+  }
+  const seen = new Set([carolClueText(label, c)]);
+  const out = [];
+  for (const f of shuffle(cands)) {
+    if (f.kind === 'offset' && (f.ref === label || !(f.ref in slotOf))) continue;
+    const s = carolClueSlot(f, slotOf, N);
+    if (!(s >= 0 && s < N) || s === mine) continue;
+    const text = carolClueText(label, f);
+    if (seen.has(text)) continue;
+    seen.add(text); out.push(f);
+    if (out.length >= want) break;
+  }
+  while (out.length < want) { // very rare: fall back to a plain wrong slot
+    const s = (mine + 2 + out.length) % N; const f = { kind: 'slot', slot: s };
+    if (!seen.has(carolClueText(label, f))) { seen.add(carolClueText(label, f)); out.push(f); } else break;
+  }
+  return out;
+}
 
 // One clue per tile. A few anchors name a slot outright; every other tile is
 // placed relative to a tile that can already be placed, so the honest set
@@ -477,7 +535,7 @@ function carolClues(trueSlots) {
   const clues = {};
   const resolved = [];
   for (const a of anchors) {
-    clues[a] = a === first ? `Tile ${a} is the very first note.` : a === last ? `Tile ${a} is the last note.` : `Tile ${a} is in ${slotWord(slotOf[a])}.`;
+    clues[a] = a === first ? { kind: 'first' } : a === last ? { kind: 'last' } : { kind: 'slot', slot: slotOf[a] };
     resolved.push(a);
   }
   // At most two clues hang off any one non-anchor tile, so a single sabotaged
@@ -494,24 +552,10 @@ function carolClues(trueSlots) {
     const ref = pick(near.length ? near : (ok.length ? ok : resolved));
     refCount[ref] = (refCount[ref] || 0) + 1;
     depth[l] = depth[ref] + 1;
-    clues[l] = offsetText(l, ref, s - slotOf[ref]);
+    clues[l] = { kind: 'offset', ref, d: s - slotOf[ref] };
     resolved.push(l);
   }
   return clues;
-}
-
-// Same shape as a true clue, but it sends the tile to a slot that belongs to someone else.
-function falseCarolClue(label, trueSlots) {
-  const N = trueSlots.length;
-  const slotOf = {}; trueSlots.forEach((l, i) => { slotOf[l] = i; });
-  for (let i = 0; i < 100; i++) {
-    const ref = pick(trueSlots.filter(x => x !== label));
-    const d = pick([-3, -2, -1, 1, 2, 3]);
-    const target = slotOf[ref] + d;
-    if (target < 0 || target >= N || target === slotOf[label]) continue;
-    return offsetText(label, ref, d);
-  }
-  return `Tile ${label} is in ${slotWord((slotOf[label] + 2) % N)}.`;
 }
 
 // Host plays what is on the board from the shared screen. Limited plays.
@@ -809,7 +853,7 @@ function buildSuspect(game, task) {
 // The Mole taps the line they actually read aloud, so the finale can show it.
 export function markRead(game, playerId, clueIdx, optIdx) {
   const t = game.task;
-  if (!t || t.status !== 'active' || (t.type !== 'reindeer' && t.type !== 'suspect')) throw new Error('Nothing to mark');
+  if (!t || t.status !== 'active' || !['carol', 'reindeer', 'suspect'].includes(t.type)) throw new Error('Nothing to mark');
   if (!isMole(game, playerId)) throw new Error('Only the Mole marks lines');
   const clue = (t.perPlayer[playerId].clues || [])[Number(clueIdx)];
   if (!clue || !clue.options || !clue.options[Number(optIdx)]) throw new Error('No such line');
@@ -929,8 +973,10 @@ function recordTell(game, t) {
   const seat = mole ? mole.seat : 0;
   const rec = { type: t.type, title: t.title, strength: 0, detail: {} };
   if (t.type === 'carol') {
-    rec.strength = t.secret.sabotaged.length;
-    rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : '') };
+    const clues = (t.perPlayer[game.mole] || {}).clues || [];
+    const lies = clues.filter(c => c.options && c.read != null && !c.options[c.read].isTrue).map(c => c.options[c.read].text);
+    rec.strength = t.secret.sabotaged.length + lies.length;
+    rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : ''), lies, unmarked: clues.filter(c => c.options && c.read == null).length };
   } else if (t.type === 'reindeer' || t.type === 'suspect') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const lies = [], unmarked = [];
@@ -959,8 +1005,12 @@ function tellLines(game) {
     const d = r.detail || {};
     let what = '', how = '';
     if (r.type === 'carol') {
-      what = r.strength ? `The Mole sabotaged ${r.strength} note${r.strength > 1 ? 's' : ''}: tile${r.strength > 1 ? 's' : ''} ${d.tiles.join(', ')}.` : 'The Mole left every note alone.';
-      how = r.strength ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.` : 'No sabotage, no letters, no trace.';
+      const nS = (d.tiles || []).length, nL = (d.lies || []).length;
+      const parts = [];
+      if (nS) parts.push(`sabotaged ${nS} note${nS > 1 ? 's' : ''} (tile${nS > 1 ? 's' : ''} ${d.tiles.join(', ')})`);
+      if (nL) parts.push(`read ${nL} false clue${nL > 1 ? 's' : ''} aloud: ${d.lies.map(x => `"${x}"`).join(' ')}`);
+      what = parts.length ? `The Mole ${parts.join(' and ')}.` : (d.unmarked ? 'The Mole never marked which clues they read.' : 'The Mole left every note alone and read every clue straight.');
+      how = nS ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.` : nL ? 'A false clue leaves no letter, only a contradiction at the table. Who read it?' : 'No sabotage, no letters, no trace.';
     } else if (r.type === 'reindeer') {
       what = r.strength ? `The Mole read ${r.strength} false fact${r.strength > 1 ? 's' : ''} aloud: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole told the truth all round.');
       how = r.strength ? `Every false fact the Mole can choose contains the number ${seat}. ${name} was seat #${seat}.` : 'No lie, no number.';

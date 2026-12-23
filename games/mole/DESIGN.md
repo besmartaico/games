@@ -54,7 +54,7 @@ The Mole votes too and can push the room toward a wrong accusation.
 ### 1. Name That Carol (10 minutes)
 Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length, as a bar. Detectives submit. The Mole chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
 
-When the last note is in, the shared screen shows the empty slot strip (each slot as wide as the note that belongs there) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. The honest clues always resolve by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). A false clue claims a slot that belongs to another tile, so sabotage shows up as contradictions and an orphaned slot. The Mole's own phone marks which of their clues are false.
+When the last note is in, the shared screen shows the empty slot strip (each slot as wide as the note that belongs there) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Mole alone sees a menu per clue: the true line plus two misleading ones that are only slightly off (one slot over, the direction flipped, or the same distance measured from a neighbouring tile), and taps the line they read. A misleading line shows up at the table as a contradiction or an orphaned slot, never as an obviously wrong clue.
 
 The host drags tiles freely around the workbench to sort them and into the slots to build the melody (every screen mirrors the host's board), and can play what is on the board four times per task (the server counts plays; the TV plays the sound, the host's phone only when no TV is watching). Naming the carol solves the task; wrong guesses cost 30 seconds each. The result says how many notes were tampered with, never which.
 
@@ -62,7 +62,7 @@ The host drags tiles freely around the workbench to sort them and into the slots
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
 position"). Facts are read aloud; nothing is submitted. The host arranges the
-reindeer on the shared screen and submits; a wrong lineup costs 30 seconds. The puzzle is generated
+reindeer on the shared screen (the same drag workbench and slots as the carol) and submits; a wrong lineup costs 30 seconds. The puzzle is generated
 fresh each game and checked to have exactly one solution.
 
 Mole menu for each fact: the true fact plus two false ones that fit the same

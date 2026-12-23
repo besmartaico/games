@@ -75,7 +75,14 @@ export function planBotClueReading(game, t) {
   list.forEach((b, bi) => {
     const mine = t.perPlayer[b.id] || {};
     (mine.clues || []).forEach((c, i) => {
-      t.secret.botQueue.push({ at: now + 4000 + bi * 2000 + i * 8000 + rnd(0, 4000), bot: b.id, kind: 'say', text: pick(CLUE_LEAD) + c.text });
+      const item = { at: now + 4000 + bi * 2000 + i * 8000 + rnd(0, 4000), bot: b.id, kind: 'say', text: pick(CLUE_LEAD) + c.text };
+      if (c.options) { // the Mole bot reads a misleading line 40% of the time, and marks what it read
+        const lie = Math.random() < 0.4;
+        const idx = c.options.findIndex(o => lie ? !o.isTrue : o.isTrue);
+        const optIdx = idx >= 0 ? idx : c.options.findIndex(o => o.isTrue);
+        item.text = pick(CLUE_LEAD) + c.options[optIdx].text; item.clueIdx = i; item.optIdx = optIdx;
+      }
+      t.secret.botQueue.push(item);
     });
   });
 }

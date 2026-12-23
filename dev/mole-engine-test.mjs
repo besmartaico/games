@@ -111,8 +111,13 @@ check(!('clues' in game.task.pub), 'clues are not on the shared screen');
     total += v.clues.length;
     const mine = new Set(v.notes.map(n => n.tile));
     if (!v.clues.every(c => mine.has(c.tile) && c.text.includes('Tile ' + c.tile))) own = false;
-    if (p.id === mole) check(v.clues.filter(c => c.lie).length === game.task.secret.sabotaged.length, 'the Mole sees which of their clues are false');
-    else check(!v.clues.some(c => 'lie' in c), `${p.name} (innocent) is never told a clue is false`);
+    if (p.id === mole) {
+      const slotOf = {}; game.task.secret.trueSlots.forEach((l, i) => { slotOf[l] = i; });
+      const impliedSlot = (text) => { let m; if (/very first/.test(text)) return 0; if (/the last note/.test(text)) return N - 1; if ((m = text.match(/in slot (\d+)/))) return Number(m[1]) - 1; if ((m = text.match(/right after tile (\w)/))) return slotOf[m[1]] + 1; if ((m = text.match(/right before tile (\w)/))) return slotOf[m[1]] - 1; if ((m = text.match(/is (\d+) slots after tile (\w)/))) return slotOf[m[2]] + Number(m[1]); if ((m = text.match(/is (\d+) slots before tile (\w)/))) return slotOf[m[2]] - Number(m[1]); return NaN; };
+      check(v.clues.every(c => c.options && c.options.length === 3 && c.options.filter(o => o.isTrue).length === 1 && c.read === null), 'the Mole gets a menu per clue: one true line and two misleading ones');
+      check(v.clues.every(c => c.options.every(o => o.isTrue ? impliedSlot(o.text) === slotOf[c.tile] : (impliedSlot(o.text) !== slotOf[c.tile] && impliedSlot(o.text) >= 0 && impliedSlot(o.text) < N))), 'true lines point at the true slot; misleading lines point at a real but wrong slot');
+      check(v.clues.every(c => c.options.every(o => !/ 0 slots/.test(o.text))), 'no degenerate zero-distance clues');
+    } else check(!v.clues.some(c => c.options), `${p.name} (innocent) gets plain true clues, no menu`);
   }
   check(total === N && own, 'each player privately holds exactly the clues for their own notes');
 }
@@ -130,7 +135,7 @@ check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden be
 {
   const trueSlots = game.task.secret.trueSlots;
   const labels = Object.keys(game.task.secret.tiles);
-  const honest = labels.filter(l => !sab.includes(l));
+  const honest = labels; // every dealt clue is true now; only what the Mole chooses to read can mislead
   const slotOf = {}; let progress = true;
   const textOf = game.task.secret.clues;
   const placed = new Set();
@@ -150,14 +155,15 @@ check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden be
       placed.add(l); progress = true;
     }
   }
-  // Honest tiles that chain only through sabotaged tiles cannot be placed by clues alone; everything else must land exactly.
   const ok = [...placed].every(l => trueSlots[slotOf[l]] === l);
-  check(ok, `honest clues place ${placed.size} of ${honest.length} honest tiles correctly by chaining`);
-  check(placed.size >= honest.length - 8, `at most a handful of honest tiles depend on a sabotaged link (${honest.length - placed.size} do)`);
-  for (const l of sab) {
-    const c = textOf[l]; const m = c.match(/(right after|right before|(\d+) slots after|(\d+) slots before) tile (\w)/);
-    check(!!m, `false clue for ${l} has the same shape as a true one: "${c}"`);
-  }
+  check(ok && placed.size === N, `the true clues place all ${N} tiles correctly by chaining (${placed.size})`);
+  // The Mole reads one misleading line and marks it, like the reindeer facts.
+  const mc = game.task.perPlayer[mole].clues;
+  const lieIdx = mc[0].options.findIndex(o => !o.isTrue);
+  lib.markRead(game, mole, 0, lieIdx);
+  check(lib.redactState(game, mole).you.task.clues[0].read === lieIdx, 'the Mole marks the carol line they read');
+  let threw = false; try { lib.markRead(game, innocent, 0, 0); } catch (e) { threw = true; }
+  check(threw, 'an innocent has no carol lines to mark');
 }
 // Host arranges the board and plays it: four plays, then no more.
 game.task.board.slots = [...game.task.secret.trueSlots];
@@ -196,7 +202,7 @@ game.task.startedAt = Date.now() - 60 * 1000; // pretend 60s elapsed (penalties 
 r = lib.submitAnswer(game, { answer: carolTitle });
 check(r.solved === true && game.task.status === 'result', 'right answer solves');
 check(game.task.result.solution.tampered === sab.length && !JSON.stringify(lib.redactState(game, innocent)).includes('"sabotaged"'), 'result says how many notes were tampered with, not which');
-check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length, 'carol tell recorded');
+check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length + 1 && game.tells[0].detail.lies.length === 1, 'carol tell counts sabotaged notes plus false clues read');
 check(game.task.result.teamPts >= 539 && game.task.result.teamPts <= 540 && game.task.result.molePts === 600 - game.task.result.teamPts, `a point a second, 60 s of 600: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
 check(game.pots.team + game.pots.mole === 600, 'pots total the clock (600) after one task');
 
