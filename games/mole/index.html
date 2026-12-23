@@ -340,6 +340,10 @@
       const key = renderKey(g);
       if (!force && key === state.lastKey) return;
       state.lastKey = key;
+      const oldChat = document.getElementById('chat');
+      const chatAtBottom = !oldChat || oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight < 40;
+      const chatTop = oldChat ? oldChat.scrollTop : 0;
+      const pageY = window.scrollY;
       preserveInputs(() => {
         if (g.status === 'lobby') renderLobby(app, g);
         else if (g.state.phase === 'role') renderRole(app, g);
@@ -348,7 +352,9 @@
         else if (g.state.phase === 'gameOver') renderGameOver(app, g);
       });
       updateClocks();
-      const chat = document.getElementById('chat'); if (chat) chat.scrollTop = chat.scrollHeight;
+      const chat = document.getElementById('chat');
+      if (chat) chat.scrollTop = chatAtBottom ? chat.scrollHeight : chatTop;
+      if (Math.abs(window.scrollY - pageY) > 2) window.scrollTo(0, pageY);
       maybePlayFromServer(g);
     }
     // The host's "Play the melody" goes through the server (it counts plays). The TV plays it;
@@ -360,7 +366,7 @@
       ui.playedId = lp.id;
       if (!state.loadedAt || lp.id < state.loadedAt - 5000) return; // a play from before this page opened
       const shouldPlay = TV ? ui.soundOn : (isHost(g) && !g.tvLive);
-      if (shouldPlay) playSequence(lp.melody, t.pub.beats);
+      if (shouldPlay) playSequence(lp.melody, lp.beats || lp.melody.map(() => 1));
     }
     function preserveInputs(fn) {
       const saved = {};
@@ -619,19 +625,6 @@
       o.connect(f).connect(gnode).connect(c.destination); o.start(t0); lfo.start(t0); o.stop(t0 + 0.55); lfo.stop(t0 + 0.55);
     }
     function previewNote(midi, beats) { playNote(midi, beats || 1); }
-    function playMelody() {
-      const g = state.game; if (!g || !g.task || !g.task.pub.melody) return;
-      const c = ctx(); let t = c.currentTime + 0.1;
-      const slots = document.querySelectorAll('.melody .slot');
-      g.task.pub.melody.forEach((m, i) => {
-        const beats = g.task.pub.beats[i];
-        if (m != null) playNote(m, beats, t);
-        const delay = (t - c.currentTime) * 1000;
-        setTimeout(() => { slots.forEach(s => s.classList.remove('playing')); if (slots[i]) slots[i].classList.add('playing'); }, delay);
-        t += beats * BEAT;
-      });
-      setTimeout(() => slots.forEach(s => s.classList.remove('playing')), (t - c.currentTime) * 1000 + 100);
-    }
     function playSolution(melody, beats) {
       const c = ctx(); let t = c.currentTime + 0.1;
       melody.forEach((m, i) => { if (m != null) playNote(m, beats[i], t); t += beats[i] * BEAT; });
@@ -686,19 +679,22 @@
       if (!pub.cluesOpen) {
         return priv + `<div class="panel shared"><h3>Shared screen</h3>
           <p><b>${pub.submittedCount} of ${pub.total} notes in.</b> The tiles appear when the last note lands.</p>
-          <div class="strip" style="margin-top:10px">${pub.beats.map((b, i) => `<div class="tile-slot" style="width:${tileW(b)}px"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>
-          <p class="small" style="margin-top:8px">${pub.total} slots. A slot's width is the length of the note that belongs there.</p></div>`;
+          <div class="strip" style="margin-top:10px">${Array.from({ length: pub.total }, (_, i) => `<div class="tile-slot" style="width:${tileW(2)}px"><span class="n">${i + 1}</span></div>`).join('')}</div>
+          <p class="small" style="margin-top:8px">${pub.total} slots.</p></div>`;
       }
       // Tiles are out: the host drags them around the workbench and into the slots; anyone can tap a tile to hear it.
       const slots = boardSlots(g, pub.total);
       const placed = new Set(slots.filter(Boolean));
-      const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot" data-i="${i}" style="width:${tileW(pub.beats[i])}px"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
+      // Every slot is the same width (wide enough for the longest tile): the strip says nothing about which note goes where.
+      const slotW = Math.max(tileW(2), ...pub.tray.map(x => tileW(x.beats)));
+      const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot" data-i="${i}" style="width:${slotW}px"><span class="n">${i + 1}</span></div>`).join('')}</div>`;
       const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
       const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
         ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody.</p>
           <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')" ${pub.playsLeft > 0 ? '' : 'disabled'}>▶ Play the melody <span class="small">(${pub.playsLeft} left)</span></button></div>
-          <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="Name the carol..." onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()">Guess</button></div>${triesHtml(t)}`
+          <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < pub.total ? `Place every tile first (${placed.size} of ${pub.total})` : 'Name the carol...'}" ${placed.size < pub.total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
+          <p class="small" style="margin-top:6px">The carol can only be named once every tile is in its right place. Wrong names cost 30 s.</p>`
           : `<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${pub.playsLeft} plays left. ${triesHtml(t)}</p>`}
         ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
       </div>`;
@@ -1015,7 +1011,7 @@
       let detail = '';
       if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p>
         <p style="margin-top:6px">${s.tampered ? `The Mole tampered with <b style="color:var(--mole)">${s.tampered}</b> note${s.tampered > 1 ? 's' : ''}.` : 'The Mole left the notes alone this round.'}</p>
-        ${TV && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(t.pub.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(t.pub.beats)})'>▶ Play what was on the board</button>`}`;
+        ${TV && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
       else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
       else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">The whole chain, in order. No names.</p>

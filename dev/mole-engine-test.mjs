@@ -89,7 +89,7 @@ leakCheck('carol');
 const carolTitle = game.task.secret.title;
 const N = game.task.pub.total;
 check(N >= 12 && N <= 15 && game.players.every(p => game.task.perPlayer[p.id].notes.length >= 2), `${N} notes for 5 players, at least two each`);
-check(game.task.pub.beats.length === N && game.task.board.slots.length === N, 'slot strip and board sized to the song');
+check(!('beats' in game.task.pub) && game.task.secret.beats.length === N && game.task.board.slots.length === N, 'board sized to the song; slot lengths never public');
 for (const p of game.players) {
   const v = lib.redactState(game, p.id).you.task;
   check(v.notes.every(n => n.pos == null && n.midi == null && typeof n.beats === 'number'), `${p.name}: cards show length only`);
@@ -174,6 +174,18 @@ check(lp && lp.melody.length === N && lp.melody.filter(m => m === content.FART).
 const trueNotes = game.task.secret.notes.map(n => n[0]);
 check(lp.melody.filter((m, i) => m !== trueNotes[i]).length === sab.length, 'exactly the sabotaged tiles sound wrong');
 
+// No naming the carol until the board is right.
+{
+  const ts = game.task.secret.trueSlots;
+  lib.updateBoard(game, { slots: new Array(ts.length).fill(null) });
+  let msg = ''; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { msg = e.message; }
+  check(/Place every tile first/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'an empty board cannot name the carol (no penalty)');
+  const wrong = [...ts]; [wrong[0], wrong[1]] = [wrong[1], wrong[0]];
+  lib.updateBoard(game, { slots: wrong });
+  msg = ''; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { msg = e.message; }
+  check(/right place/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'a wrong board cannot name the carol (no penalty)');
+  lib.updateBoard(game, { slots: [...ts] });
+}
 // Wrong, then right.
 let r = lib.submitAnswer(game, { answer: 'Baby Shark' });
 check(r.solved === false && r.penalty === 30 && !('triesLeft' in game.task) && game.task.penalty === 30, 'carol: wrong guess costs 30 s, no try limit');
@@ -183,7 +195,7 @@ check(r.solved === false && game.task.penalty === 60 && startBefore - game.task.
 // Pause: nothing moves, nothing can be answered, and the clock picks up where it left off.
 {
   const D = game.task.duration;
-  check(D === 600, 'carol clock is ten minutes');
+  check(D === 360, 'carol clock is six minutes');
   lib.pauseTask(game);
   check(!!game.task.pausedAt && lib.redactState(game, innocent).task.pausedAt, 'host pause is visible to every view');
   let threw = false; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { threw = true; }
@@ -203,8 +215,8 @@ r = lib.submitAnswer(game, { answer: carolTitle });
 check(r.solved === true && game.task.status === 'result', 'right answer solves');
 check(game.task.result.solution.tampered === sab.length && !JSON.stringify(lib.redactState(game, innocent)).includes('"sabotaged"'), 'result says how many notes were tampered with, not which');
 check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length + 1 && game.tells[0].detail.lies.length === 1, 'carol tell counts sabotaged notes plus false clues read');
-check(game.task.result.teamPts >= 539 && game.task.result.teamPts <= 540 && game.task.result.molePts === 600 - game.task.result.teamPts, `a point a second, 60 s of 600: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
-check(game.pots.team + game.pots.mole === 600, 'pots total the clock (600) after one task');
+check(game.task.result.teamPts >= 299 && game.task.result.teamPts <= 300 && game.task.result.molePts === 360 - game.task.result.teamPts, `a point a second, 60 s of 360: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
+check(game.pots.team + game.pots.mole === 360, 'pots total the clock (360) after one task');
 
 // Reindeer
 lib.nextTask(game);
@@ -319,7 +331,7 @@ leakCheck('telephone');
   lib.startGame(g2); lib.beginTasks(g2); lib.beginTask(g2);
   g2.task.startedAt = Date.now() - 400 * 1000;
   g2.task.startedAt = Date.now() - 700 * 1000;
-  check(lib.tickGame(g2) === true && g2.task.status === 'result' && g2.pots.mole === 600 && g2.pots.team === 0, 'clock expiry fails the task: mole takes the whole clock');
+  check(lib.tickGame(g2) === true && g2.task.status === 'result' && g2.pots.mole === 360 && g2.pots.team === 0, 'clock expiry fails the task: mole takes the whole clock');
   // Telephone step timeout
   g2.task.status = 'result'; lib.nextTask(g2); // reindeer
   g2.task.status = 'result'; lib.nextTask(g2); // suspect

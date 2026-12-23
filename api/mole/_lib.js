@@ -327,7 +327,9 @@ function solutionFor(t) {
     return {
       title: t.secret.title,
       melody: t.secret.notes.map(n => n[0]),
+      beats: t.secret.notes.map(n => n[1]),
       submitted: (t.board && t.board.slots || []).map(l => (l && tiles[l]) ? tiles[l].midi : null),
+      submittedBeats: (t.board && t.board.slots || []).map(l => (l && tiles[l]) ? tiles[l].beats : 1),
       tampered: t.secret.sabotaged.length
     };
   }
@@ -361,10 +363,10 @@ function buildCarol(game, task) {
   const dealt = {}; game.players.forEach(p => { dealt[p.id] = []; });
   positions.forEach((pos, i) => dealt[order[i % n]].push(pos));
 
-  task.secret = { title: carol.title, aliases: carol.aliases, notes, deal: {}, tiles: null, trueSlots: null, sabotaged: [] };
+  task.secret = { title: carol.title, aliases: carol.aliases, notes, beats: notes.map(x => x[1]), deal: {}, tiles: null, trueSlots: null, sabotaged: [] };
+  // Slot lengths stay secret: the strip gives away nothing about which note goes where.
   task.pub = {
     total: N,
-    beats: notes.map(x => x[1]),
     submittedCount: 0,
     cluesOpen: false,
     tray: [],
@@ -565,7 +567,8 @@ export function playBoard(game) {
   if (t.pub.playsLeft <= 0) throw new Error('No plays left');
   t.pub.playsLeft -= 1;
   const melody = (t.board.slots || []).map(l => (l && t.secret.tiles[l]) ? t.secret.tiles[l].midi : null);
-  t.pub.lastPlay = { id: Date.now(), melody, playsLeft: t.pub.playsLeft };
+  const beats = (t.board.slots || []).map(l => (l && t.secret.tiles[l]) ? t.secret.tiles[l].beats : 1);
+  t.pub.lastPlay = { id: Date.now(), melody, beats, playsLeft: t.pub.playsLeft };
   pushLog(game, `Melody played. ${t.pub.playsLeft} plays left.`);
   return { ok: true, playsLeft: t.pub.playsLeft };
 }
@@ -1066,6 +1069,13 @@ export function submitAnswer(game, payload) {
   if (!t || t.status !== 'active') throw new Error('Task is not active');
   let solved = false;
   if (t.type === 'carol') {
+    // No naming the carol until every tile sits in its true slot (sabotaged notes included: the slot is the slot).
+    const slots = (t.board && t.board.slots) || [];
+    const trueSlots = t.secret.trueSlots || [];
+    if (!t.pub.cluesOpen || slots.length !== trueSlots.length || !trueSlots.every((l, i) => slots[i] === l)) {
+      const filled = slots.filter(Boolean).length;
+      throw new Error(filled < trueSlots.length ? `Place every tile first (${filled} of ${trueSlots.length} placed)` : 'Not every note is in its right place yet');
+    }
     solved = titleMatches(payload && payload.answer, { title: t.secret.title, aliases: t.secret.aliases });
   } else if (t.type === 'reindeer') {
     const order = payload && payload.order;

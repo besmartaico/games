@@ -8,8 +8,8 @@ export const TASK_PLAN = ['carol', 'reindeer', 'suspect', 'telephone'];
 export const TASK_META = {
   carol: {
     title: 'Name That Carol',
-    duration: 600,
-    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Submit them blind. Once every note is in, the notes appear as anonymous tiles on the shared screen (tap any tile to hear it) and each of you gets a private clue for each of your notes. Read your clues aloud, work out the order together, and the host places the tiles. Play the whole melody from the shared screen (four plays only) and name the carol. Guess as often as you like, but every wrong guess costs 30 seconds.'
+    duration: 360,
+    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Submit them blind. Once every note is in, the notes appear as anonymous tiles on the shared screen (tap any tile to hear it) and each of you gets a private clue for each of your notes. Read your clues aloud, work out the order together, and the host places the tiles. Play the whole melody from the shared screen (four plays only). Only once every tile is in its right place can you name the carol; every wrong name costs 30 seconds.'
   },
   reindeer: {
     title: 'Reindeer Lineup',
