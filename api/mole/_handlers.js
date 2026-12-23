@@ -91,6 +91,7 @@ export async function action(req, res) {
   tickGame(game);
 
   let result = { ok: true };
+  try {
   switch (name) {
     case 'addBot': result = addBot(game); break;
     case 'removeBot': result = removeBot(game); break;
@@ -111,6 +112,10 @@ export async function action(req, res) {
     case 'vote': result = castVote(game, playerId, payload && payload.targetId); break;
     case 'closeVote': result = closeVote(game); break;
     default: throw new Error('Unknown action: ' + name);
+  }
+  } catch (e) {
+    if (e && e.save) await saveGame(game); // a refusal that still changed state (e.g. a carol board check)
+    throw e;
   }
 
   await saveGame(game);

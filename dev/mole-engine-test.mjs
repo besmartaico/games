@@ -191,14 +191,23 @@ check(lp.melody.filter((m, i) => m !== trueNotes[i]).length === sab.length, 'exa
   lib.updateBoard(game, { slots: wrong });
   msg = ''; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { msg = e.message; }
   check(/right place/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'a wrong board cannot name the carol (no penalty)');
+  check(new RegExp(`${ts.length - 2} of ${ts.length}`).test(msg) && game.task.pub.lastCheck.correct === ts.length - 2 && game.task.pub.lastCheck.n === 1, `the refusal says how many notes stand right (${ts.length - 2} of ${ts.length}), and every screen sees it`);
+  check(!JSON.stringify(lib.redactState(game, null).task.pub.lastCheck).match(/[A-Z]"/), 'the check never says which notes are right');
+  // The host's phone sends its live board with the name: a stale sync can never refuse a right board.
+  lib.updateBoard(game, { slots: wrong });
+  msg = ''; try { lib.submitAnswer(game, { answer: 'zzz', slots: [...ts], locked: [ts[0]] }); } catch (e) { msg = e.message; }
+  check(!msg && game.task.penalty === 30 && JSON.stringify(game.task.board.slots) === JSON.stringify(ts) && game.task.board.locked[0] === ts[0], 'a board sent with the name replaces the synced one; the wrong name then costs 30 s and locks are kept');
+  lib.updateBoard(game, { slots: wrong });
+  msg = ''; try { lib.submitAnswer(game, { answer: 'zzz', slots: ['NOPE', ...ts.slice(1)] }); } catch (e) { msg = e.message; }
+  check(/right place/.test(msg) && game.task.penalty === 30, 'a board with an unknown label is ignored, and the stored wrong board is refused without penalty');
   lib.updateBoard(game, { slots: [...ts] });
 }
 // Wrong, then right.
 let r = lib.submitAnswer(game, { answer: 'Baby Shark' });
-check(r.solved === false && r.penalty === 30 && !('triesLeft' in game.task) && game.task.penalty === 30, 'carol: wrong guess costs 30 s, no try limit');
+check(r.solved === false && r.penalty === 30 && !('triesLeft' in game.task) && game.task.penalty === 60, 'carol: wrong guess costs 30 s, no try limit (60 s with the earlier one)');
 const startBefore = game.task.startedAt;
 r = lib.submitAnswer(game, { answer: 'Baby Shark Remix' });
-check(r.solved === false && game.task.penalty === 60 && startBefore - game.task.startedAt === 30000, 'second wrong guess costs another 30 s');
+check(r.solved === false && game.task.penalty === 90 && startBefore - game.task.startedAt === 30000, 'the next wrong guess costs another 30 s');
 // Pause: nothing moves, nothing can be answered, and the clock picks up where it left off.
 {
   const D = game.task.duration;

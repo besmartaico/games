@@ -330,7 +330,11 @@ function solutionFor(t) {
       beats: t.secret.notes.map(n => n[1]),
       submitted: (t.board && t.board.slots || []).map(l => (l && tiles[l]) ? tiles[l].midi : null),
       submittedBeats: (t.board && t.board.slots || []).map(l => (l && tiles[l]) ? tiles[l].beats : 1),
-      tampered: t.secret.sabotaged.length
+      tampered: t.secret.sabotaged.length,
+      // The final board against the true order, so the result can show which tiles stood right.
+      order: [...(t.secret.trueSlots || [])],
+      placed: [...((t.board && t.board.slots) || [])],
+      tileBeats: Object.fromEntries(Object.entries(tiles).map(([l, x]) => [l, x.beats]))
     };
   }
   if (t.type === 'reindeer') return { order: t.secret.order };
@@ -1055,12 +1059,27 @@ export function submitAnswer(game, payload) {
   if (!t || t.status !== 'active') throw new Error('Task is not active');
   let solved = false; const extra = {};
   if (t.type === 'carol') {
+    // The host's phone sends its live board with the name, so a guess is never judged on a stale sync.
+    const trueSlots = t.secret.trueSlots || [];
+    const sent = payload && payload.slots;
+    if (Array.isArray(sent) && sent.length === trueSlots.length && sent.every(l => l == null || (typeof l === 'string' && l in (t.secret.tiles || {})))) {
+      t.board = Object.assign({}, t.board || {}, { slots: sent.map(l => l || null) });
+      if (Array.isArray(payload.locked)) t.board.locked = payload.locked.filter(l => typeof l === 'string').slice(0, trueSlots.length);
+    }
     // No naming the carol until every tile sits in its true slot (sabotaged notes included: the slot is the slot).
     const slots = (t.board && t.board.slots) || [];
-    const trueSlots = t.secret.trueSlots || [];
     if (!t.pub.cluesOpen || slots.length !== trueSlots.length || !trueSlots.every((l, i) => slots[i] === l)) {
       const filled = slots.filter(Boolean).length;
-      throw new Error(filled < trueSlots.length ? `Place every tile first (${filled} of ${trueSlots.length} placed)` : 'Not every note is in its right place yet');
+      let err;
+      if (filled < trueSlots.length) err = new Error(`Place every tile first (${filled} of ${trueSlots.length} placed)`);
+      else {
+        // A full but wrong board: say how many notes stand in the right slot (never which), on every screen.
+        const correct = trueSlots.filter((l, i) => slots[i] === l).length;
+        t.pub.lastCheck = { correct, total: trueSlots.length, n: (t.pub.lastCheck ? t.pub.lastCheck.n : 0) + 1, at: Date.now() };
+        err = new Error(`Not every note is in its right place yet: ${correct} of ${trueSlots.length} are.`);
+      }
+      err.save = true; // the refusal changed state (board, last check): the handler saves before reporting it
+      throw err;
     }
     solved = titleMatches(payload && payload.answer, { title: t.secret.title, aliases: t.secret.aliases });
   } else if (t.type === 'reindeer') {

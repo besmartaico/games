@@ -192,6 +192,17 @@
     .tiles .tile .lb { position: absolute; top: 3px; left: 7px; font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--gold); line-height: 1; }
     .tiles .tile .nbar { position: absolute; left: 6px; right: 6px; bottom: 7px; height: 8px; border-radius: 4px; background: var(--team); opacity: 0.85; }
     .tiles .tile.playing { background: #2b3b1f; }
+    .tiles .tile.locked { border-color: var(--team); background: #15301f; box-shadow: inset 0 0 0 1px #2bb67355; }
+    .tiles .tile.locked .lb { color: #9fe0b5; }
+    .tiles .tile .lk { position: absolute; top: 1px; right: 2px; width: 22px; height: 20px; padding: 0; border: 0; background: transparent; font-size: 12px; line-height: 20px; cursor: pointer; opacity: 0.55; touch-action: manipulation; }
+    .tiles .tile .lk.on { opacity: 1; }
+    .review { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .review .rv { position: relative; height: 52px; border-radius: 10px; box-sizing: border-box; border: 1px solid var(--border); background: #15202b; flex: none; }
+    .review .rv.ok { border-color: var(--team); background: #15301f; }
+    .review .rv.bad { border-color: var(--mole); background: #301a1f; }
+    .review .rv .n { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--faint); }
+    .review .rv .got { position: absolute; top: 12px; left: 7px; font-family: 'Bebas Neue', sans-serif; font-size: 22px; line-height: 1; color: var(--gold); }
+    .review .rv .want { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #ffb3b3; }
     .tiles .tile.name { width: 86px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
     .strip .tile-slot.wide { width: 86px; }
     .strip .tile-slot.wide .n { top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--dim); }
@@ -238,7 +249,7 @@
     const ui = {
       roleShown: false, chip: null, sketch: {}, revealed: false, suspectPick: null, optionPick: null,
       board: null, boardTask: -1, sketchTask: -1,
-      slots: null, slotsTask: -1, tile: null, bench: {}, drag: null, noteChoice: {}, clueTicks: {}, playedId: null, soundOn: false,
+      slots: null, slotsTask: -1, tile: null, bench: {}, locked: [], drag: null, noteChoice: {}, clueTicks: {}, playedId: null, soundOn: false,
       drawStep: -1, drawColor: '#111111', drawWidth: 5, lastPlayedNote: null, telePrompted: false
     };
     const audio = { ctx: null };
@@ -691,26 +702,41 @@
       // Every slot is the same width (wide enough for the longest tile): the strip says nothing about which note goes where.
       const slotW = Math.max(tileW(2), ...pub.tray.map(x => tileW(x.beats)));
       const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot" data-i="${i}" style="width:${slotW}px"><span class="n">${i + 1}</span></div>`).join('')}</div>`;
-      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
+      const lk = lockedSet(g);
+      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''} ${lk.has(x.label) ? 'locked' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span>${lockBtn(g, x.label, placed.has(x.label))}</div>`).join('')}</div>`;
       const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
-        ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody.</p>
+        ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody. Tap a placed tile's padlock to lock it in place (green); tap again to free it.</p>
           <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')">▶ Play what is on the board</button></div>
+          ${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}
           <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < pub.total ? `Place every tile first (${placed.size} of ${pub.total})` : 'Name the carol...'}" ${placed.size < pub.total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
           <p class="small" style="margin-top:6px">The carol can only be named once every tile is in its right place. Wrong names cost 30 s.</p>`
-          : `<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${triesHtml(t)}</p>`}
+          : `${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${triesHtml(t)}</p>`}
         ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
       </div>`;
       return priv + shared;
     }
     // The host's own drags are the source of truth on the host device (a poll can carry an older board);
     // everyone else mirrors the server's copy.
+    function lockedSet(g) { return new Set(isHost(g) && ui.slotsTask === g.taskIdx ? ui.locked : ((g.task.board && g.task.board.locked) || [])); }
+    // Host only: lock a placed tile in its slot (green). Locked tiles cannot be dragged or bumped; tap the lock again to free it.
+    function toggleLock(label) {
+      const g = state.game; if (!isHost(g) || !ui.slots || !ui.slots.includes(label)) return;
+      ui.locked = ui.locked.includes(label) ? ui.locked.filter(l => l !== label) : [...ui.locked, label];
+      render(true); syncBoard({ slots: ui.slots, bench: ui.bench, locked: ui.locked });
+    }
+    function lockBtn(g, label, placed) {
+      if (!isHost(g) || !placed) return '';
+      const on = lockedSet(g).has(label);
+      return `<button class="lk ${on ? 'on' : ''}" title="${on ? 'Unlock' : 'Lock in place'}" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();toggleLock('${label}')">${on ? '🔒' : '🔓'}</button>`;
+    }
     function boardSlots(g, n) {
       const t = g.task;
       if (isHost(g)) {
         if (ui.slotsTask !== g.taskIdx) {
           ui.slots = [...((t.board && t.board.slots) || new Array(n).fill(null))];
           ui.bench = { ...((t.board && t.board.bench) || {}) };
+          ui.locked = [...((t.board && t.board.locked) || [])];
           ui.slotsTask = g.taskIdx;
         }
         return ui.slots;
@@ -756,7 +782,7 @@
     function tileDown(e, label) {
       const el = e.currentTarget;
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      ui.drag = { label, el, sx: e.clientX, sy: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, moved: false, can: isHost(state.game) };
+      ui.drag = { label, el, sx: e.clientX, sy: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, moved: false, can: isHost(state.game) && !lockedSet(state.game).has(label) };
       e.preventDefault();
     }
     function tileMove(e) {
@@ -790,6 +816,9 @@
       if (slotEl) {
         const i = Number(slotEl.dataset.i);
         const occupant = slots[i];
+        if (occupant && occupant !== d.label && ui.locked.includes(occupant)) { // locked: the drop is refused, nothing moves
+          toast(`Tile ${occupant} is locked in slot ${i + 1}.`, 'error'); render(true); return;
+        }
         if (occupant && occupant !== d.label) {
           if (from >= 0) slots[from] = occupant;                       // swap
           else bench[occupant] = bench[d.label] || { x: 0.5, y: 0.5 }; // bump it to where the dragged tile was
@@ -800,11 +829,12 @@
         const y = (d.el.offsetTop - be.offsetTop - 8) / Math.max(1, be.clientHeight - 16 - d.el.offsetHeight);
         bench[d.label] = { x: +Math.min(1, Math.max(0, x)).toFixed(3), y: +Math.min(1, Math.max(0, y)).toFixed(3) };
       }
-      ui.slots = slots; ui.bench = bench; render(true); syncBoard({ slots, bench });
+      ui.slots = slots; ui.bench = bench; render(true); syncBoard({ slots, bench, locked: ui.locked });
     }
     async function answerCarol() {
       const el = document.getElementById('answer-input'); const answer = (el.value || '').trim(); if (!answer) return;
-      try { const r = await doAction('answer', { answer }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not it. 30 seconds off the clock.', 'error'); el.value = ''; } } catch (e) {}
+      // The live board travels with the name, so the server never judges a stale sync.
+      try { const r = await doAction('answer', { answer, slots: [...ui.slots], locked: [...ui.locked] }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not it. 30 seconds off the clock.', 'error'); el.value = ''; } } catch (e) {}
     }
 
     // ===== Task: Reindeer =====
@@ -819,7 +849,7 @@
           ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.kind === 'full' ? 'true' : 'soft'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.kind === 'full' ? 'true' : 'soft'}">${c.read === oi ? 'read ✓' : (o.kind === 'full' ? 'full' : 'padded')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
       const strip = `<div class="strip">${slots.map((n, i) => `<div class="tile-slot wide" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
-      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}</div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''} ${lockedSet(g).has(n) ? 'locked' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}${lockBtn(g, n, placed.has(n))}</div>`).join('')}</div>`;
       const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
         ${host ? `<p class="small" style="margin-top:8px">Drag the reindeer around the workbench to sort them, and into the slots. Dropping on a full slot swaps the two.</p>
@@ -1010,11 +1040,22 @@
     }
 
     // ----- Result -----
+    // The final board against the true order: green where the tile stood right, red where it did not (with the right tile named).
+    function boardReviewHtml(s) {
+      if (!s.order || !s.order.length) return '';
+      const placed = s.placed || [];
+      const right = s.order.filter((l, i) => placed[i] === l).length;
+      const w = Math.max(tileW(2), ...s.order.map(l => tileW((s.tileBeats || {})[l] || 1)));
+      return `<p style="margin-top:10px"><b>${right} of ${s.order.length}</b> tiles stood in the right slot when the round ended.</p>
+        <div class="review">${s.order.map((l, i) => { const p = placed[i]; const ok = p === l; return `<div class="rv ${ok ? 'ok' : 'bad'}" style="width:${w}px"><span class="n">${i + 1}</span><span class="got">${p ? esc(p) : '·'}</span>${ok ? '' : `<span class="want">→ ${esc(l)}</span>`}</div>`; }).join('')}</div>
+        <p class="small" style="margin-top:6px">Big letter: the tile that was in the slot. Arrow: the tile that belonged there.</p>`;
+    }
     function resultHtml(g) {
       const t = g.task, r = t.result, s = r.solution;
       let detail = '';
       if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p>
         <p style="margin-top:6px">${s.tampered ? `The Mole tampered with <b style="color:var(--mole)">${s.tampered}</b> note${s.tampered > 1 ? 's' : ''}.` : 'The Mole left the notes alone this round.'}</p>
+        ${boardReviewHtml(s)}
         ${TV && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
       else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
