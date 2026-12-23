@@ -4,7 +4,7 @@
 // deployed as functions.)
 import {
   newGame, newPlayerId, newToken, saveGame, getGame, addPlayer, addBot, removeBot,
-  tickGame, redactState, startGame, beginTasks, beginTask, submitNote, submitNotes, playBoard, pauseTask, restartTask, resumeTask, markRead, submitAnswer,
+  tickGame, redactState, startGame, beginTasks, beginTask, submitNote, submitNotes, playBoard, pauseTask, restartTask, telephoneGuess, telephoneJudge, resumeTask, markRead, submitAnswer,
   updateBoard, telephoneSubmit, telephoneSkip, nextTask, castVote, closeVote, touchDatabase
 } from './_lib.js';
 
@@ -70,7 +70,7 @@ export async function state(req, res) {
 // POST action — all game actions.
 // Host-only: startGame, beginTasks, beginTask, answer, board, play, telephoneSkip, nextTask, closeVote, addBot, removeBot
 // Any player: submitNote, submitNotes, telephoneSubmit, vote, markRead (Mole only, checked in the engine)
-const HOST_ONLY = new Set(['startGame', 'beginTasks', 'beginTask', 'answer', 'board', 'play', 'pause', 'resume', 'restartTask', 'telephoneSkip', 'nextTask', 'closeVote', 'addBot', 'removeBot']);
+const HOST_ONLY = new Set(['startGame', 'beginTasks', 'beginTask', 'answer', 'board', 'play', 'pause', 'resume', 'restartTask', 'telephoneSkip', 'telephoneGuess', 'telephoneJudge', 'nextTask', 'closeVote', 'addBot', 'removeBot']);
 
 export async function action(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -104,6 +104,8 @@ export async function action(req, res) {
     case 'pause': result = pauseTask(game); break;
     case 'resume': result = resumeTask(game); break;
     case 'restartTask': result = restartTask(game); break;
+    case 'telephoneGuess': result = telephoneGuess(game, payload && payload.text); break;
+    case 'telephoneJudge': result = telephoneJudge(game, !!(payload && payload.correct)); break;
     case 'markRead': result = markRead(game, playerId, payload && payload.clueIdx, payload && payload.optIdx); break;
     case 'answer': result = submitAnswer(game, payload || {}); break;
     case 'board': result = updateBoard(game, payload && payload.board); break;

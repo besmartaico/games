@@ -95,15 +95,21 @@ statement that rules out strictly fewer faces (a subset of what the full line
 rules out, so it can never contradict another witness). The deal guarantees
 the Mole at least one statement with a padded form.
 
-### 4. Telephone (about a minute per player, plus two minutes)
-A secret Christmas scene ("Santa stuck in a chimney") is passed down a secret
-chain of players: draw it, describe the drawing, draw the description, and so
-on, one step per player with a short per-step clock. The shared screen shows
-only the final result; the host picks the original scene from six options.
-A wrong pick costs 30 seconds. Then the whole chain is shown, with no names.
+### 4. Telephone (12 minutes)
+A secret Christmas scene ("Santa stuck in a chimney") is passed down a chain
+of players in seat order: draw it, describe the drawing, draw the description,
+and so on, one step per player with a short per-step clock. The shared screen
+shows only what comes out the other end. The table agrees on a guess, the host
+types it in, the original scene appears beside it, and the host rules on
+whether it counts (so "Santa in the chimney" is the host's call, not a string
+match). A miss costs 30 seconds, shows the whole chain with names, and a new
+scene starts with the next seat in line. The round goes on until a guess lands
+or the clock runs out. Only the latest missed chain keeps its drawings on the
+shared screen; older ones keep their words.
 
-The Mole has no special menu here. On their turn they can draw or write
-whatever they like, and the chain is anonymous.
+The Mole has no special menu here beyond the ready-made decoy descriptions
+below. They can draw or write whatever they like, but every missed chain is
+shown with names, so a crude sabotage is remembered.
 
 ## The tells
 Like the TV show, every sabotage leaves a small trace that points at the Mole. Nothing points at a Mole who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.

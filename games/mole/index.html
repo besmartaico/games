@@ -167,6 +167,12 @@
     .chain .step { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; font-size: 13px; }
     .chain .step img { width: 100%; border-radius: 6px; background: white; }
     .chain .step .k { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+    .judge { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .judge .half { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .judge .k { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+    .judge .v { font-size: 1.15em; font-weight: 700; }
+    .reveal { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); }
+    .reveal h3 { margin-bottom: 4px; }
     .options { display: grid; grid-template-columns: 1fr; gap: 8px; }
     body.tv .options { grid-template-columns: 1fr 1fr 1fr; }
     .options button { text-align: left; font-weight: 500; }
@@ -984,19 +990,34 @@
       } else if (yt) {
         priv = `<div class="panel private"><h3>Telephone</h3><p>${yt.done ? 'You have had your turn. Sit back.' : 'Your turn is coming. Watch your phone.'}</p></div>`;
       }
-      let shared = `<div class="panel shared"><h3>Shared screen</h3>`;
+      let shared = `<div class="panel shared"><h3>Shared screen · chain ${pub.round}${pub.starter ? ` · started by ${esc(pub.starter)}` : ''}</h3>`;
       if (!pub.guessing) {
         shared += `<p><b>Step ${pub.stepIdx + 1} of ${pub.stepsTotal}:</b> someone is ${pub.stepKind === 'draw' ? 'drawing' : 'writing a description'}. <span class="muted">Step clock: <span data-step-end="${pub.stepDeadline}">--</span></span></p>
-          <p class="small">The chain is secret. Only the final result will be shown.</p>`;
+          <p class="small">The chain is secret. Only what comes out the other end will be shown.</p>`;
         if (host) shared += `<button class="small danger" style="margin-top:8px" onclick="doAction('telephoneSkip')">Skip a stuck player</button>`;
-      } else {
-        shared += `<p><b>The chain is done.</b> This is what came out the other end:</p>
+      } else if (!pub.judging) {
+        shared += `<p><b>Chain ${pub.round} is done.</b> This is what came out the other end:</p>
           <div class="tele-input" style="margin:10px 0">${pub.final.kind === 'draw' ? `<img src="${pub.final.content}" alt="final drawing">` : `<div class="txt">${esc(pub.final.content)}</div>`}</div>
           <h3>What was the original scene?</h3>
-          <div class="options">${pub.options.map((o, i) => `<button class="${ui.optionPick === i ? 'selected' : ''}" ${host ? `onclick="ui.optionPick=${i};render(true)"` : ''}>${i + 1}. ${esc(o)}</button>`).join('')}</div>
-          ${host ? `<div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerTelephone()" ${ui.optionPick == null ? 'disabled' : ''}>Lock it in</button>${triesHtml(t)}</div>` : `<p class="small" style="margin-top:8px">The host picks. ${triesHtml(t)}</p>`}`;
+          ${host ? `<p class="small" style="margin-bottom:6px">Agree on one guess out loud, then type it here.</p><input type="text" id="tele-guess" maxlength="140" placeholder="The table's guess" autocomplete="off"><button class="primary wide" style="margin-top:8px" onclick="teleGuess()">Lock in the guess</button>${triesHtml(t)}` : `<p class="small">Agree on a guess out loud. The host types it in. ${triesHtml(t)}</p>`}`;
+      } else {
+        shared += `<div class="judge"><div class="half"><div class="k">The original scene</div><div class="v gold">${esc(pub.scene)}</div></div><div class="half"><div class="k">The table's guess</div><div class="v">${esc(pub.guess)}</div></div></div>
+          ${host ? `<div class="row" style="margin-top:12px"><button class="primary grow" onclick="teleJudge(true)">✓ That counts</button><button class="danger grow" onclick="teleJudge(false)">✗ Not it · 30 s</button></div><p class="small" style="margin-top:6px">Your call. A miss shows the whole chain with names and starts a new scene with the next person in line.</p>` : `<p class="small" style="margin-top:10px">The host rules on whether that counts.</p>`}`;
+      }
+      if (pub.reveals && pub.reveals.length) {
+        shared += [...pub.reveals].reverse().map(rv => `<div class="reveal"><h3>Chain ${rv.round} · missed</h3>
+          <p class="small">The scene was <b class="gold">${esc(rv.scene)}</b>. The table said <b>${esc(rv.guess)}</b>.</p>
+          <div class="chain">${rv.steps.map((st, i) => `<div class="step"><div class="k">${i + 1} · ${esc(st.name)}</div>${st.content == null ? `<span class="muted">${st.stripped ? '(drawing)' : '(skipped)'}</span>` : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div></div>`).join('');
       }
       return priv + shared + '</div>';
+    }
+    async function teleGuess() {
+      const el = document.getElementById('tele-guess'); const text = (el && el.value || '').trim();
+      if (!text) return toast("Type the table's guess first", 'error');
+      try { await doAction('telephoneGuess', { text }); } catch (e) {}
+    }
+    async function teleJudge(correct) {
+      try { const r = await doAction('telephoneJudge', { correct }); if (r && !r.solved) toast(r.failed ? 'Not it, and the clock ran out.' : `Not it. 30 seconds off. Chain ${r.round} starts now.`, 'error'); } catch (e) {}
     }
     async function teleSubmitText() {
       const el = document.getElementById('tele-text'); const text = (el && el.value || '').trim();
@@ -1013,9 +1034,6 @@
       const g = state.game; if (!g || !g.task || g.task.type !== 'telephone' || !g.you || !g.you.task || !g.you.task.yourTurn) return;
       if (g.task.pub.stepKind === 'draw') teleSubmitDrawing();
       else { const el = document.getElementById('tele-text'); const text = (el && el.value || '').trim() || '(ran out of time)'; doAction('telephoneSubmit', { text }).catch(() => {}); }
-    }
-    async function answerTelephone() {
-      try { const r = await doAction('answer', { choice: ui.optionPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Nope. 30 seconds off the clock.', 'error'); ui.optionPick = null; } } catch (e) {}
     }
 
     // Drawing pad lives outside #app so polling re-renders never wipe it.
@@ -1080,8 +1098,8 @@
         ${TV && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
       else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
-      else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">The whole chain, in order. No names.</p>
-        <div class="chain">${s.chain.map((st, i) => `<div class="step"><div class="k">Step ${i + 1} · ${st.kind}</div>${st.content == null ? '<span class="muted">(skipped)</span>' : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div>`;
+      else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">Chain ${s.round || ''}, in order.</p>
+        <div class="chain">${s.chain.map((st, i) => `<div class="step"><div class="k">${i + 1} · ${esc(st.name || st.kind)}</div>${st.content == null ? '<span class="muted">(skipped)</span>' : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div>`;
       return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">
           <div class="big">${r.solved ? 'SOLVED' : 'FAILED'}</div>
           <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}${t.penalty ? ` (incl. ${t.penalty} s of penalties)` : ''}` : 'the clock ran out'}</div>

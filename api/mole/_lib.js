@@ -339,7 +339,7 @@ function solutionFor(t) {
   }
   if (t.type === 'reindeer') return { order: t.secret.order };
   if (t.type === 'suspect') return { culprit: t.secret.culprit };
-  if (t.type === 'telephone') return { prompt: t.secret.prompt, chain: t.secret.chain };
+  if (t.type === 'telephone') return { prompt: t.secret.prompt, round: t.pub.round, chain: t.secret.chain.map(st => ({ kind: st.kind, content: st.content, skipped: !!st.skipped, name: st.name || '?' })) };
   return {};
 }
 
@@ -942,24 +942,67 @@ export function markRead(game, playerId, clueIdx, optIdx) {
 // ============ Task: Telephone ============
 function stepSeconds(kind) { return kind === 'draw' ? TELEPHONE_DRAW_SECONDS : TELEPHONE_TEXT_SECONDS; }
 
-function buildTelephone(game, task) {
-  const prompt = pick(TELEPHONE_PROMPTS);
-  const decoys = shuffle(TELEPHONE_PROMPTS.filter(p => p !== prompt)).slice(0, 5);
-  const options = shuffle([prompt, ...decoys]);
-  const order = shuffle(game.players.map(p => p.id));
-  const n = order.length;
-  task.duration = clamp(n * 70 + 120, 240, 900);
-  task.secret = { prompt, order, chain: [], decoys: null };
-  task.pub = {
-    stepIdx: 0,
-    stepsTotal: n,
-    stepKind: 'draw',
-    stepDeadline: null,
-    options,
-    final: null,
-    guessing: false
-  };
+const TELEPHONE_SECONDS = 720;
+// Chains start with the next seat each time: chain 1 with seat 1, chain 2 with seat 2, and so on.
+function telephoneOrder(game, round) {
+  const seats = [...game.players].sort((a, b) => a.seat - b.seat).map(p => p.id);
+  const k = (round - 1) % seats.length;
+  return [...seats.slice(k), ...seats.slice(0, k)];
+}
+function startTelephoneRound(game, task, round) {
+  const used = task.secret.used || [];
+  const pool = TELEPHONE_PROMPTS.filter(p => !used.includes(p));
+  const prompt = pick(pool.length ? pool : TELEPHONE_PROMPTS);
+  const order = telephoneOrder(game, round);
+  Object.assign(task.secret, { prompt, order, chain: [], decoys: null, botStep: -1, used: [...used, prompt] });
+  Object.assign(task.pub, {
+    round, stepIdx: 0, stepsTotal: order.length, stepKind: 'draw',
+    stepDeadline: task.status === 'active' ? Date.now() + stepSeconds('draw') * 1000 : null,
+    final: null, guessing: false, judging: false, guess: null, scene: null,
+    starter: (playerById(game, order[0]) || {}).name || ''
+  });
   game.players.forEach(p => { task.perPlayer[p.id] = { done: false }; });
+}
+function buildTelephone(game, task) {
+  task.duration = TELEPHONE_SECONDS;
+  task.secret = { used: [], past: [] };
+  task.pub = { reveals: [] };
+  startTelephoneRound(game, task, 1);
+}
+
+// The host types the table's guess; the prompt comes out beside it and the host rules.
+export function telephoneGuess(game, text) {
+  const t = requireActive(game, 'telephone');
+  if (!t.pub.guessing) throw new Error('The chain is not finished yet');
+  if (t.pub.judging) throw new Error('Already waiting on the host');
+  const g = (text || '').toString().trim().substring(0, 140);
+  if (!g) throw new Error("Type the table's guess first");
+  t.pub.guess = g; t.pub.judging = true; t.pub.scene = t.secret.prompt;
+  pushLog(game, `The table guesses "${g}". The host rules.`);
+  return { ok: true };
+}
+export function telephoneJudge(game, correct) {
+  const t = requireActive(game, 'telephone');
+  if (!t.pub.judging) throw new Error('Nothing to rule on');
+  if (correct) { finishTask(game, true, solutionFor(t)); return { ok: true, solved: true }; }
+  // A miss: the whole chain comes out with names, the clock loses 30 seconds, and a new scene
+  // goes down the line from the next seat. Only the latest missed chain keeps its drawings
+  // in the shared state; older ones keep their words, so polling stays light.
+  const steps = t.secret.chain.map(st => ({ name: st.name || '?', kind: st.kind, content: st.content, skipped: !!st.skipped }));
+  t.pub.reveals.forEach(r => r.steps.forEach(st => { if (st.kind === 'draw' && st.content) { st.content = null; st.stripped = true; } }));
+  t.pub.reveals.push({ round: t.pub.round, scene: t.secret.prompt, guess: t.pub.guess, steps });
+  t.secret.past.push({ prompt: t.secret.prompt, order: t.secret.order, chain: t.secret.chain });
+  t.lastWrong = Date.now();
+  t.startedAt -= WRONG_GUESS_PENALTY * 1000;
+  t.penalty = (t.penalty || 0) + WRONG_GUESS_PENALTY;
+  pushLog(game, `Not it. ${WRONG_GUESS_PENALTY} seconds off the clock. A new scene goes down the line.`);
+  if (Date.now() > t.startedAt + t.duration * 1000) {
+    finishTask(game, false, solutionFor(t));
+    return { ok: true, solved: false, failed: true, penalty: WRONG_GUESS_PENALTY };
+  }
+  startTelephoneRound(game, t, t.pub.round + 1);
+  ensureDecoys(game);
+  return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY, round: t.pub.round };
 }
 
 // When it is the Mole's turn to describe, offer three ready-made wrong descriptions.
@@ -973,7 +1016,7 @@ export function ensureDecoys(game) {
   const moleP = playerById(game, game.mole);
   const initial = ((moleP && moleP.name.toUpperCase().match(/[A-Z]/)) || ['S'])[0];
   const adjs = shuffle(ADJECTIVES[initial] || ADJECTIVES.S);
-  const scenes = shuffle(t.pub.options.filter(o => o !== t.secret.prompt)).slice(0, 3);
+  const scenes = shuffle(TELEPHONE_PROMPTS.filter(o => o !== t.secret.prompt)).slice(0, 3);
   const list = scenes.map((sc, i) => {
     const adj = adjs[i % adjs.length];
     const body = sc.replace(/^(an?|the|mrs\.|mr\.)\s+/i, m => '').replace(/^./, ch => ch.toLowerCase());
@@ -1018,6 +1061,7 @@ export function telephoneSkip(game) {
 export function telephoneAdvance(game, step) {
   const t = game.task;
   const pid = t.secret.order[t.pub.stepIdx];
+  step.name = (playerById(game, pid) || {}).name || '?';
   t.secret.chain.push(step);
   if (t.perPlayer[pid]) t.perPlayer[pid].done = true;
   t.pub.stepIdx += 1;
@@ -1073,7 +1117,7 @@ function recordTell(game, t) {
     rec.strength = padded.length;
     rec.detail = { padded, named, unmarked: unmarked.length, seat, tellIdx: t.secret.tellIdx };
   } else if (t.type === 'telephone') {
-    const mine = t.secret.chain.filter(st => st.byMole);
+    const mine = [...(t.secret.past || []).flatMap(r => r.chain), ...t.secret.chain].filter(st => st.byMole);
     const used = mine.filter(st => st.decoy);
     rec.strength = used.length;
     rec.detail = { drew: mine.some(st => st.kind === 'draw'), described: mine.some(st => st.kind === 'text'), decoyText: used.length ? used[0].content : null, initial: ((mole && mole.name.toUpperCase().match(/[A-Z]/)) || ['?'])[0] };
@@ -1205,10 +1249,7 @@ export function submitAnswer(game, payload) {
     if (!(idx >= 0 && idx < t.pub.lineup.length)) throw new Error('Pick a suspect');
     solved = idx === t.secret.culprit;
   } else if (t.type === 'telephone') {
-    if (!t.pub.guessing) throw new Error('The chain is not finished yet');
-    const idx = Number(payload && payload.choice);
-    if (!(idx >= 0 && idx < t.pub.options.length)) throw new Error('Pick an option');
-    solved = t.pub.options[idx] === t.secret.prompt;
+    throw new Error('Telephone is judged by the host, not guessed here');
   }
   if (solved) {
     finishTask(game, true, solutionFor(t));

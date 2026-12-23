@@ -379,7 +379,8 @@ leakCheck('suspect');
 // Telephone
 lib.nextTask(game);
 check(game.task.type === 'telephone', 'fourth task is telephone');
-check(game.task.duration === 5 * 70 + 120, 'telephone duration from player count');
+check(game.task.duration === 720, 'telephone: twelve minutes whatever the table size');
+check(game.task.pub.round === 1 && game.task.secret.order[0] === [...game.players].sort((a, b) => a.seat - b.seat)[0].id, 'chain 1 starts with seat 1');
 lib.beginTask(game);
 leakCheck('telephone');
 {
@@ -404,12 +405,43 @@ leakCheck('telephone');
   }
   check(steps === 5, 'five steps for five players');
   const tv = lib.redactState(game, null);
-  check(tv.task.pub.final && tv.task.pub.options.length === 6, 'final artifact and six options on the tv');
+  check(tv.task.pub.final && !tv.task.pub.judging && tv.task.pub.scene == null, 'final artifact on the tv, scene still hidden');
+  expectThrow(() => lib.telephoneJudge(game, true), 'cannot rule before a guess is in');
+  lib.telephoneGuess(game, 'Santa doing something');
+  const tv2 = lib.redactState(game, null);
+  check(tv2.task.pub.judging && tv2.task.pub.guess === 'Santa doing something' && tv2.task.pub.scene === game.task.secret.prompt, 'guess locked: prompt and guess shown side by side');
+  const firstPrompt = game.task.secret.prompt, pen0 = game.task.penalty || 0;
+  r = lib.telephoneJudge(game, false);
+  check(r.solved === false && r.round === 2 && game.task.penalty === pen0 + 30 && game.task.status === 'active', 'a miss costs 30 s and starts chain 2');
+  check(game.task.pub.round === 2 && game.task.pub.stepIdx === 0 && game.task.pub.stepKind === 'draw' && !game.task.pub.guessing && !game.task.pub.judging, 'chain 2 starts from step 1');
+  check(game.task.secret.prompt !== firstPrompt && game.task.secret.order[0] === [...game.players].sort((a, b) => a.seat - b.seat)[1].id, 'chain 2 has a new scene and starts with seat 2');
+  const rv = lib.redactState(game, innocent).task.pub.reveals;
+  check(rv.length === 1 && rv[0].scene === firstPrompt && rv[0].guess === 'Santa doing something' && rv[0].steps.length === 5 && rv[0].steps.every(st => st.name && st.kind), 'the missed chain is shown to everyone with names');
+  check(!JSON.stringify(lib.redactState(game, innocent)).includes('"past"'), 'past chains stay out of the views');
+  expectThrow(() => lib.submitAnswer(game, { choice: 0 }), 'telephone no longer takes a picked answer');
+  // Play chain 2 through and let the host rule it right.
+  while (!game.task.pub.guessing) {
+    const current = game.players.find(p => lib.redactState(game, p.id).you.task.yourTurn);
+    if (game.task.pub.stepKind === 'draw') lib.telephoneSubmit(game, current.id, { image: png });
+    else lib.telephoneSubmit(game, current.id, { text: 'Something else' });
+  }
+  lib.telephoneGuess(game, 'Still wrong');
+  r = lib.telephoneJudge(game, false);
+  check(r.round === 3 && game.task.pub.reveals.length === 2, 'a second miss starts chain 3');
+  const rvs = lib.redactState(game, innocent).task.pub.reveals;
+  check(rvs[0].steps.filter(st => st.kind === 'draw').every(st => st.content == null && st.stripped) && rvs[1].steps.some(st => st.kind === 'draw' && st.content), 'older missed chains drop their drawings from the shared state; the latest keeps them');
+  check(game.task.secret.order[0] === [...game.players].sort((a, b) => a.seat - b.seat)[2].id, 'chain 3 starts with seat 3');
+  while (!game.task.pub.guessing) {
+    const current = game.players.find(p => lib.redactState(game, p.id).you.task.yourTurn);
+    if (game.task.pub.stepKind === 'draw') lib.telephoneSubmit(game, current.id, { image: png });
+    else lib.telephoneSubmit(game, current.id, { text: 'Third time lucky' });
+  }
+  lib.telephoneGuess(game, 'Close enough');
   check(!JSON.stringify(tv).includes('"chain"'), 'chain hidden until result');
-  const idx = game.task.pub.options.indexOf(game.task.secret.prompt);
-  r = lib.submitAnswer(game, { choice: idx });
-  check(r.solved === true, 'picking the real prompt solves');
-  check(lib.redactState(game, null).task.result.solution.chain.length === 5, 'chain revealed anonymously in result');
+  r = lib.telephoneJudge(game, true);
+  check(r.solved === true, 'the host ruling it right solves');
+  const sol = lib.redactState(game, null).task.result.solution;
+  check(sol.chain.length === 5 && sol.round === 3 && sol.chain.every(st => st.name), 'result shows chain 3 with names');
 }
 
 // Timeout path on a fresh carol: tick after the clock runs out fails the task.
@@ -543,7 +575,8 @@ console.log('\n== Bot play-through ==');
   check(!!botDraw, 'a bot drew an SVG doodle');
   const svg = Buffer.from(botDraw.content.split(',')[1], 'base64').toString('utf8');
   check(/<text /.test(svg) && /<path /.test(svg), 'the doodle has strokes and words');
-  check(lib.submitAnswer(gb, { choice: gb.task.pub.options.indexOf(gb.task.secret.prompt) }).solved, 'host picks the original scene');
+  lib.telephoneGuess(gb, gb.task.secret.prompt);
+  check(lib.telephoneJudge(gb, true).solved, 'host rules the table right');
 
   // Vote: bots vote within 40 s and say who they picked; the host's vote closes it.
   lib.nextTask(gb);

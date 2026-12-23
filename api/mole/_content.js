@@ -23,8 +23,8 @@ export const TASK_META = {
   },
   telephone: {
     title: 'Telephone',
-    duration: 0, // computed from player count
-    brief: 'A secret Christmas scene is passed down a secret chain: draw it, describe the drawing, draw the description, and so on. Only the final result is shown. Pick the original scene from six options. Every wrong pick costs 30 seconds.'
+    duration: 720,
+    brief: 'A secret Christmas scene is passed down a secret chain: draw it, describe the drawing, draw the description, and so on. Only the final result is shown. The table agrees on a guess, the host types it in, the original scene comes out beside it, and the host rules. Miss, and the whole chain is shown with names, 30 seconds come off the clock, and a new scene starts with the next person in line. Keep going until one lands.'
   }
 };
 

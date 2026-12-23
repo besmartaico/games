@@ -12,6 +12,7 @@
 //   Vote       vote 8-40 s after the vote opens, saying who they picked.
 // A Mole bot sabotages: wrong notes (sometimes the fart), false facts, decoy
 // descriptions, and a vote for an innocent.
+import { TELEPHONE_PROMPTS } from './_content.js';
 import {
   pick, say, submitNote, markRead, castVote, telephoneAdvance, telephoneInputFor, playerById
 } from './_lib.js';
@@ -160,7 +161,7 @@ function botTelephoneTurn(game, botId) {
   const lastText = [...t.secret.chain].reverse().find(s => s.kind === 'text' && s.content);
   // What the bot "understands" the scene to be: the text it was handed, else the latest words in the chain.
   let words = input.kind === 'text' ? input.content : (lastText ? lastText.content : t.secret.prompt);
-  const decoys = t.pub.options.filter(o => o !== t.secret.prompt);
+  const decoys = TELEPHONE_PROMPTS.filter(o => o !== t.secret.prompt);
   let usedDecoy = false;
   if (t.pub.stepKind === 'text' && mole && chance(0.7) && t.secret.decoys && t.secret.decoys.stepIdx === t.pub.stepIdx) {
     words = pick(t.secret.decoys.list); usedDecoy = true;   // the ready-made decoy, initial and all
