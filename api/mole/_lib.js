@@ -446,15 +446,15 @@ function openClues(game, t) {
   t.pub.tray = shuffle(Object.keys(tiles)).map(l => ({ label: l, beats: tiles[l].beats, midi: tiles[l].midi }));
   t.pub.cluesOpen = true;
   // Each player's clues stay on their own phone, to be read aloud. Every clue is true; the Mole
-  // alone gets a menu per clue: the true line plus two misleading ones that are only slightly off.
+  // alone gets a menu per clue: the full line plus two padded ones that are true but say less.
   for (const p of game.players) {
     const mine = t.perPlayer[p.id];
     mine.clues = t.secret.deal[p.id].map(s => {
       const label = trueSlots[s.pos];
       const c = { tile: label, text: clues[label] };
       if (p.id === game.mole) {
-        const falses = falseCarolClues(label, structured[label], trueSlots, 2);
-        c.options = shuffle([{ text: clues[label], isTrue: true }, ...falses.map(f => ({ text: carolClueText(label, f), isTrue: false }))]);
+        const softs = softCarolClues(label, structured[label], trueSlots, 2);
+        c.options = shuffle([{ text: clues[label], kind: 'full' }, ...softs.map(text => ({ text, kind: 'soft' }))]);
         c.read = null;
       }
       return c;
@@ -485,44 +485,27 @@ export function carolClueSlot(c, slotOf, N) {
   if (c.kind === 'slot') return c.slot;
   return slotOf[c.ref] + c.d;
 }
-// Two misleading versions of a true clue, close enough to pass: one slot off, the direction
-// flipped, or the same distance measured from a neighbouring tile. Never the true slot.
-export function falseCarolClues(label, c, trueSlots, want = 2) {
+// Padded versions of a true clue: still true, implied by the full clue, but saying less. They can
+// never contradict another clue. Each uses a word no dealt clue ever uses (somewhere, within,
+// half): that wording is the round's quiet tell.
+export function softCarolClues(label, c, trueSlots, want = 2) {
   const N = trueSlots.length;
   const slotOf = {}; trueSlots.forEach((l, i) => { slotOf[l] = i; });
   const mine = slotOf[label];
-  const cands = [];
-  if (c.kind === 'offset') {
-    for (const d of [c.d + 1, c.d - 1, -c.d, c.d + 2, c.d - 2]) if (d !== 0) cands.push({ kind: 'offset', ref: c.ref, d });
-    for (const k of [-2, -1, 1, 2]) {
-      const r2 = trueSlots[slotOf[c.ref] + k];
-      if (r2 && r2 !== label) cands.push({ kind: 'offset', ref: r2, d: c.d });
-    }
-  } else {
-    const s = carolClueSlot(c, slotOf, N);
-    for (const k of [-1, 1, -2, 2]) cands.push({ kind: 'slot', slot: s + k });
-    for (const k of [-2, -1, 1, 2]) {
-      const r = trueSlots[s + k];
-      if (!r || r === label) continue;
-      for (const off of [-1, 1]) if (off - k !== 0) cands.push({ kind: 'offset', ref: r, d: off - k }); // one slot off, measured from a neighbour
-    }
-  }
-  const seen = new Set([carolClueText(label, c)]);
   const out = [];
-  for (const f of shuffle(cands)) {
-    if (f.kind === 'offset' && (f.ref === label || !(f.ref in slotOf))) continue;
-    const s = carolClueSlot(f, slotOf, N);
-    if (!(s >= 0 && s < N) || s === mine) continue;
-    const text = carolClueText(label, f);
-    if (seen.has(text)) continue;
-    seen.add(text); out.push(f);
-    if (out.length >= want) break;
+  if (c.kind === 'offset') {
+    out.push(`Tile ${label} comes somewhere ${c.d > 0 ? 'after' : 'before'} tile ${c.ref}.`);
+    out.push(`Tile ${label} is within ${Math.abs(c.d) + 1} slots of tile ${c.ref}.`);
+  } else {
+    if (mine < Math.floor(N / 2)) out.push(`Tile ${label} is somewhere in the first half.`);
+    else if (mine >= Math.ceil(N / 2)) out.push(`Tile ${label} is somewhere in the second half.`);
+    const later = trueSlots.slice(mine + 2), earlier = trueSlots.slice(0, Math.max(0, mine - 1));
+    out.push(...shuffle([
+      ...later.map(r => `Tile ${label} comes somewhere before tile ${r}.`),
+      ...earlier.map(r => `Tile ${label} comes somewhere after tile ${r}.`)
+    ]).slice(0, 2));
   }
-  while (out.length < want) { // very rare: fall back to a plain wrong slot
-    const s = (mine + 2 + out.length) % N; const f = { kind: 'slot', slot: s };
-    if (!seen.has(carolClueText(label, f))) { seen.add(carolClueText(label, f)); out.push(f); } else break;
-  }
-  return out;
+  return shuffle(out).slice(0, want);
 }
 
 // One clue per tile. A few anchors name a slot outright; every other tile is
@@ -710,38 +693,45 @@ export function generateReindeerPuzzle(playerCount) {
 function buildReindeer(game, task) {
   const puzzle = generateReindeerPuzzle(game.players.length);
   task.secret = { order: puzzle.order };
-  // Every fact is true. Players share facts to the shared screen; the Mole's only move is to keep some back.
-  task.pub = { names: [...REINDEER], facts: [], factTotal: puzzle.clues.length, factShared: 0 };
+  task.pub = { names: [...REINDEER] };
   task.board = { order: new Array(9).fill(null) };
-  const order = shuffle(game.players.map(p => p.id));
+  // Deal round-robin; reshuffle so the Mole holds at least one fact that has a padded form.
+  let order = shuffle(game.players.map(p => p.id));
+  for (let tries = 0; tries < 30; tries++) {
+    const mi = order.indexOf(game.mole);
+    if (mi < 0 || puzzle.clues.some((c, i) => i % order.length === mi && softenClue(c))) break;
+    order = shuffle(order);
+  }
   game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
+  // Every fact is true and stays on its owner's phone, to be read aloud. The Mole alone may read
+  // a padded version instead: still true, but it says less. Some facts have no padded form.
   puzzle.clues.forEach((c, i) => {
     const pid = order[i % order.length];
-    task.perPlayer[pid].clues.push({ text: clueText(c), shared: false });
+    const clue = { text: clueText(c) };
+    if (pid === game.mole) {
+      const soft = softenClue(c);
+      if (soft) { clue.options = [{ text: clue.text, kind: 'full' }, { text: soft, kind: 'soft' }]; clue.read = null; }
+    }
+    task.perPlayer[pid].clues.push(clue);
   });
 }
 
-// Any player puts one of their facts on the shared screen. The list is kept in seat order
-// (then alphabetical), which is the round's quiet tell: nothing on screen says so.
-export function shareFact(game, playerId, clueIdx) {
-  const t = requireActive(game, 'reindeer');
-  const mine = (t.perPlayer[playerId] || {}).clues || [];
-  const clue = mine[Number(clueIdx)];
-  if (!clue) throw new Error('No such fact');
-  if (clue.shared) return { ok: true };
-  clue.shared = true;
-  rebuildFacts(game, t);
-  return { ok: true, shared: t.pub.factShared, total: t.pub.factTotal };
-}
-function rebuildFacts(game, t) {
-  const rows = [];
-  for (const p of [...game.players].sort((a, b) => (a.seat || 0) - (b.seat || 0))) {
-    for (const c of ((t.perPlayer[p.id] || {}).clues || [])) if (c.shared) rows.push({ text: c.text, seat: p.seat || 0 });
+// A padded fact is implied by the full one, so it is always true. Each uses a word no dealt fact
+// ever uses (behind, half, spot, apart, not): that wording is the round's quiet tell.
+export function softenClue(c) {
+  switch (c.t) {
+    case 'dahead': return `${c.b} is somewhere behind ${c.a}.`;
+    case 'ahead': return `${c.b} is not leading the sleigh.`;
+    case 'slot': return c.k <= 4 ? `${c.a} is somewhere in the front half.` : c.k >= 6 ? `${c.a} is somewhere in the back half.` : `${c.a} is in an odd-numbered spot.`;
+    case 'front': return `${c.a} is somewhere in the front half.`;
+    case 'back': return `${c.a} is somewhere in the back half.`;
+    case 'between': return `${c.a} and ${c.b} are not next to each other.`;
+    case 'next': return `${c.a} and ${c.b} are at most two apart.`;
+    case 'parity': return c.even ? `${c.a} is not leading the sleigh.` : null; // odd has nothing softer worth saying
+    default: return null;
   }
-  rows.sort((a, b) => a.seat - b.seat || a.text.localeCompare(b.text));
-  t.pub.facts = rows.map(r => r.text);
-  t.pub.factShared = rows.length;
 }
+
 
 // ============ Task: Sketch the Suspect ============
 function randomSuspect() {
@@ -967,14 +957,15 @@ function recordTell(game, t) {
   const rec = { type: t.type, title: t.title, strength: 0, detail: {} };
   if (t.type === 'carol') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
-    const lies = clues.filter(c => c.options && c.read != null && !c.options[c.read].isTrue).map(c => c.options[c.read].text);
-    rec.strength = t.secret.sabotaged.length + lies.length;
-    rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : ''), lies, unmarked: clues.filter(c => c.options && c.read == null).length };
+    const padded = clues.filter(c => c.options && c.read != null && c.options[c.read].kind === 'soft').map(c => c.options[c.read].text);
+    rec.strength = t.secret.sabotaged.length + padded.length;
+    rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : ''), padded, unmarked: clues.filter(c => c.options && c.read == null).length };
   } else if (t.type === 'reindeer') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
-    const withheld = clues.filter(c => !c.shared).map(c => c.text);
-    rec.strength = withheld.length;
-    rec.detail = { withheld, dealt: clues.length, seat };
+    const padded = clues.filter(c => c.options && c.read != null && c.options[c.read].kind === 'soft').map(c => c.options[c.read].text);
+    const unmarked = clues.filter(c => c.options && c.read == null).length;
+    rec.strength = padded.length;
+    rec.detail = { padded, unmarked, dealt: clues.length, seat };
   } else if (t.type === 'suspect') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const lies = [], unmarked = [];
@@ -1003,15 +994,15 @@ function tellLines(game) {
     const d = r.detail || {};
     let what = '', how = '';
     if (r.type === 'carol') {
-      const nS = (d.tiles || []).length, nL = (d.lies || []).length;
+      const nS = (d.tiles || []).length, nL = (d.padded || []).length;
       const parts = [];
       if (nS) parts.push(`sabotaged ${nS} note${nS > 1 ? 's' : ''} (tile${nS > 1 ? 's' : ''} ${d.tiles.join(', ')})`);
-      if (nL) parts.push(`read ${nL} false clue${nL > 1 ? 's' : ''} aloud: ${d.lies.map(x => `"${x}"`).join(' ')}`);
-      what = parts.length ? `The Mole ${parts.join(' and ')}.` : (d.unmarked ? 'The Mole never marked which clues they read.' : 'The Mole left every note alone and read every clue straight.');
-      how = nS ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.` : nL ? 'A false clue leaves no letter, only a contradiction at the table. Who read it?' : 'No sabotage, no letters, no trace.';
+      if (nL) parts.push(`read ${nL} padded clue${nL > 1 ? 's' : ''} aloud, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}`);
+      what = parts.length ? `The Mole ${parts.join(' and ')}.` : (d.unmarked ? 'The Mole never marked which clues they read.' : 'The Mole left every note alone and read every clue in full.');
+      how = nS ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.${nL ? ' A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.' : ''}` : nL ? 'A padded clue says "somewhere", "within" or "half". No dealt clue ever does. Who read one?' : 'No sabotage, no letters, no trace.';
     } else if (r.type === 'reindeer') {
-      what = r.strength ? `The Mole kept ${r.strength} of their ${d.dealt} facts off the screen: ${d.withheld.map(x => `"${x}"`).join(' ')}` : `The Mole shared every one of their ${d.dealt} facts.`;
-      how = r.strength ? `The facts on the shared screen were listed in seat order, so each player's facts sat together as a block. ${name} was seat #${seat}: the block that came up short.` : 'Nothing held back, nothing to notice.';
+      what = r.strength ? `The Mole padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every fact in full.');
+      how = r.strength ? 'A padded fact uses words no dealt fact ever uses: "behind", "half", "spot", "apart", or a "not". Who read those?' : 'Nothing padded, nothing to hear.';
     } else if (r.type === 'suspect') {
       what = r.strength ? `The Mole called out ${r.strength} false feature${r.strength > 1 ? 's' : ''}: ${d.lies.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole described the real culprit.');
       how = r.strength ? `The Mole's false features all describe suspect #${(d.tellIdx || 0) + 1}. ${name} was seat #${seat}.` : 'No lie, no pointer.';

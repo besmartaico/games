@@ -54,25 +54,28 @@ The Mole votes too and can push the room toward a wrong accusation.
 ### 1. Name That Carol (10 minutes)
 Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length, as a bar. Detectives submit. The Mole chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
 
-When the last note is in, the shared screen shows the empty slot strip (every slot the same width; slot lengths are never shown) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Mole alone sees a menu per clue: the true line plus two misleading ones that are only slightly off (one slot over, the direction flipped, or the same distance measured from a neighbouring tile), and taps the line they read. A misleading line shows up at the table as a contradiction or an orphaned slot, never as an obviously wrong clue.
+When the last note is in, the shared screen shows the empty slot strip (every slot the same width; slot lengths are never shown) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Mole alone sees a menu per clue: the full line plus two padded ones that are true but say less ("Tile K comes right after tile B" → "Tile K comes somewhere after tile B" or "Tile K is within 2 slots of tile B"; an anchor becomes "somewhere in the first half" or "somewhere before tile R"), and taps the line they read. Nothing the Mole can read is false, so clues never contradict each other; a padded clue just leaves the board under-determined, which costs the table time and board checks.
 
 The host drags tiles freely around the workbench to sort them and into the slots to build the melody (every screen mirrors the host's board), and can play what is on the board as often as they like (the TV plays the sound, the host's phone only when no TV is watching). The carol cannot be named until every tile sits in its true slot (the server checks the board; a wrong board is refused without penalty). Then naming the carol solves the task; wrong names cost 30 seconds each. The result says how many notes were tampered with, never which.
 
 ### 2. Reindeer Lineup (8 minutes)
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
-position"). Players share their facts to the shared screen, where they are
-listed anonymously; nobody can alter a fact. The host arranges the reindeer on
-the shared screen (the same drag workbench and slots as the carol) and submits;
-a wrong lineup costs 30 seconds and every screen then shows how many reindeer
-stood in the right spot (never which). The puzzle is generated fresh each game
-and checked to have exactly one solution with every fact on the table.
+position"). Facts are read aloud; nothing is submitted and nothing is shown on
+the shared screen. The host arranges the reindeer (the same drag workbench and
+slots as the carol) and submits; a wrong lineup costs 30 seconds and every
+screen then shows how many reindeer stood in the right spot (never which). The
+puzzle is generated fresh each game and checked to have exactly one solution
+with every full fact on the table.
 
-The Mole cannot plant a false fact (one wrong fact would wreck the puzzle).
-Their only move is to keep facts back, which leaves the puzzle under-determined
-and makes the count feedback more valuable. The shared screen shows how many of
-the dealt facts have been shared, so the table knows when something is being
-held.
+The Mole cannot read a false fact (one wrong fact would wreck the puzzle).
+Where a fact has a softer form, the Mole's phone offers two lines, both true:
+the full fact, or a padded one that says less ("Comet is directly in front of
+Vixen" → "Vixen is somewhere behind Comet"; "Dasher is in position 2" →
+"Dasher is somewhere in the front half"). Padding drains information from the
+puzzle without breaking it, so the table ends up with several candidate
+lineups and has to spend checks. The Mole taps the line they read. They can
+also simply read slowly, or not at all.
 
 ### 3. Sketch the Suspect (6 minutes)
 Each phone holds one or two features of the culprit ("The suspect wears a
@@ -95,8 +98,8 @@ whatever they like, and the chain is anonymous.
 ## The tells
 Like the TV show, every sabotage leaves a small trace that points at the Mole. Nothing points at a Mole who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
 
-- **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters.
-- **Reindeer:** the shared facts are listed in seat order, so each player's facts sit together as a block; nothing on screen says so. If the Mole holds facts back, their block is the short one. Share everything and there is no trace.
+- **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
+- **Reindeer:** a padded fact uses words no dealt fact ever uses: "behind", "half", "spot", "apart", or a "not". Nobody is told. Read every fact in full and there is no trace. The deal guarantees the Mole at least one fact with a padded form.
 - **Suspect:** the Mole's false features all describe the lineup suspect whose number is the Mole's seat (that suspect differs from the culprit in every feature, and is never the culprit).
 - **Telephone:** when the Mole describes, they are offered three ready-made decoys, each beginning with a word that starts with the Mole's initial. Drawing leaves no trace.
 

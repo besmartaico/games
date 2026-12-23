@@ -4,7 +4,7 @@
 // deployed as functions.)
 import {
   newGame, newPlayerId, newToken, saveGame, getGame, addPlayer, addBot, removeBot,
-  tickGame, redactState, startGame, beginTasks, beginTask, submitNote, submitNotes, playBoard, pauseTask, resumeTask, markRead, shareFact, submitAnswer,
+  tickGame, redactState, startGame, beginTasks, beginTask, submitNote, submitNotes, playBoard, pauseTask, resumeTask, markRead, submitAnswer,
   updateBoard, telephoneSubmit, telephoneSkip, nextTask, castVote, closeVote, touchDatabase
 } from './_lib.js';
 
@@ -103,7 +103,6 @@ export async function action(req, res) {
     case 'pause': result = pauseTask(game); break;
     case 'resume': result = resumeTask(game); break;
     case 'markRead': result = markRead(game, playerId, payload && payload.clueIdx, payload && payload.optIdx); break;
-    case 'shareFact': result = shareFact(game, playerId, payload && payload.clueIdx); break;
     case 'answer': result = submitAnswer(game, payload || {}); break;
     case 'board': result = updateBoard(game, payload && payload.board); break;
     case 'telephoneSubmit': result = telephoneSubmit(game, playerId, payload || {}); break;
