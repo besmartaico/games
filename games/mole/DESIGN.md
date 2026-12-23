@@ -62,7 +62,7 @@ The host drags tiles freely around the workbench to sort them and into the slots
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
 position"). Facts are read aloud; nothing is submitted. The host arranges the
-reindeer on the shared screen (the same drag workbench and slots as the carol) and submits; a wrong lineup costs 30 seconds. The puzzle is generated
+reindeer on the shared screen (the same drag workbench and slots as the carol) and submits; a wrong lineup costs 30 seconds and every screen then shows how many reindeer stood in the right spot (never which). The puzzle is generated
 fresh each game and checked to have exactly one solution.
 
 Mole menu for each fact: the true fact plus two false ones that fit the same

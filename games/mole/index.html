@@ -194,6 +194,7 @@
     .strip .tile-slot.wide { width: 86px; }
     .strip .tile-slot.wide .n { top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--dim); }
     .strip .tile-slot.wide .nbar { display: none; }
+    .check-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #1b2230; border: 1px solid var(--gold); font-size: 16px; }
     .nbar.inline { display: inline-block; height: 8px; border-radius: 4px; background: var(--team); vertical-align: middle; }
     .floatbar { position: fixed; top: 8px; left: 50%; transform: translate(-50%, -140%); z-index: 15; display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 999px; background: #0f1a24ee; border: 1px solid var(--border); box-shadow: 0 6px 20px #0008; transition: transform .2s; }
     .floatbar.show { transform: translate(-50%, 0); }
@@ -822,6 +823,7 @@
         ${host ? `<p class="small" style="margin-top:8px">Drag the reindeer around the workbench to sort them, and into the slots. Dropping on a full slot swaps the two.</p>
           <div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerReindeer()" ${placed.size === 9 ? '' : 'disabled'}>Submit the lineup</button>${triesHtml(t)}</div>`
           : `<p class="small" style="margin-top:8px">The host arranges the reindeer. ${triesHtml(t)}</p>`}
+        ${t.pub.lastCheck ? `<div class="check-box">Last check: <b>${t.pub.lastCheck.correct} of 9</b> reindeer in the right spot${t.pub.lastCheck.n > 1 ? ` <span class="small">(check ${t.pub.lastCheck.n})</span>` : ''}</div>` : ''}
       </div>`;
       return priv + board;
     }
@@ -833,7 +835,7 @@
       boardTimer = setTimeout(async () => { boardTimer = null; const b = boardPending; boardPending = null; try { await api('action', Object.assign({}, state.session, { action: 'board', payload: { board: b } })); } catch (e) {} }, 250);
     }
     async function answerReindeer() {
-      try { const r = await doAction('answer', { order: [...ui.slots] }); if (r && !r.solved) toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not right. 30 seconds off the clock.', 'error'); } catch (e) {}
+      try { const r = await doAction('answer', { order: [...ui.slots] }); if (r && !r.solved) toast(r.failed ? `Wrong (${r.correct} of 9 right), and the clock ran out.` : `${r.correct} of 9 in the right spot. 30 seconds off the clock.`, 'error'); } catch (e) {}
     }
 
     // ===== Task: Suspect =====

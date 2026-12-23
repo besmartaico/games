@@ -1065,7 +1065,7 @@ export function submitAnswer(game, payload) {
   const t = game.task;
   if (t && t.pausedAt) throw new Error('The clock is paused');
   if (!t || t.status !== 'active') throw new Error('Task is not active');
-  let solved = false;
+  let solved = false; const extra = {};
   if (t.type === 'carol') {
     // No naming the carol until every tile sits in its true slot (sabotaged notes included: the slot is the slot).
     const slots = (t.board && t.board.slots) || [];
@@ -1078,7 +1078,12 @@ export function submitAnswer(game, payload) {
   } else if (t.type === 'reindeer') {
     const order = payload && payload.order;
     if (!Array.isArray(order) || order.length !== 9) throw new Error('Place all nine reindeer first');
-    solved = order.every((n, i) => n === t.secret.order[i]);
+    const correct = order.filter((n, i) => n === t.secret.order[i]).length;
+    solved = correct === 9;
+    if (!solved) { // feedback for the table: how many stand in the right spot (never which)
+      t.pub.lastCheck = { correct, n: (t.pub.lastCheck ? t.pub.lastCheck.n : 0) + 1, at: Date.now() };
+      extra.correct = correct;
+    }
   } else if (t.type === 'suspect') {
     const idx = Number(payload && payload.suspect);
     if (!(idx >= 0 && idx < 6)) throw new Error('Pick a suspect');
@@ -1100,9 +1105,9 @@ export function submitAnswer(game, payload) {
   pushLog(game, `Wrong answer on ${t.title}. ${WRONG_GUESS_PENALTY} seconds off the clock.`);
   if (Date.now() > t.startedAt + t.duration * 1000) {
     finishTask(game, false, solutionFor(t));
-    return { ok: true, solved: false, failed: true, penalty: WRONG_GUESS_PENALTY };
+    return { ok: true, solved: false, failed: true, penalty: WRONG_GUESS_PENALTY, ...extra };
   }
-  return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY };
+  return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY, ...extra };
 }
 
 export function updateBoard(game, board) {

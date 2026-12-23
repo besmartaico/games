@@ -243,7 +243,11 @@ leakCheck('reindeer');
   check(lib.redactState(game, null).task.board.order[0] === 'Dasher', 'board syncs to the tv view');
   const wrong = [...game.task.secret.order].reverse();
   r = lib.submitAnswer(game, { order: wrong });
-  check(r.solved === false, 'reversed order is wrong');
+  check(r.solved === false && r.correct === 1, 'reversed order is wrong: exactly the middle reindeer (1 of 9) is in the right spot');
+  const nearly = [...game.task.secret.order]; [nearly[0], nearly[1]] = [nearly[1], nearly[0]];
+  r = lib.submitAnswer(game, { order: nearly });
+  check(r.correct === 7 && game.task.pub.lastCheck.correct === 7 && game.task.pub.lastCheck.n === 2, 'two swapped: 7 of 9 right, and the count is on the shared screen');
+  check(!JSON.stringify(lib.redactState(game, null).task.pub.lastCheck).match(/Dasher|Dancer|Prancer|Vixen|Comet|Cupid|Donner|Blitzen|Rudolph/), 'the check never says which reindeer are right');
   game.task.startedAt = Date.now() - 300 * 1000; // 300s of 480 -> team 37/38
   r = lib.submitAnswer(game, { order: game.task.secret.order });
   check(r.solved === true && game.task.result.teamPts <= 180 && game.task.result.molePts >= 300, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts} of 480)`);
