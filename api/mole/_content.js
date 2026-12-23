@@ -14,17 +14,17 @@ export const TASK_META = {
   reindeer: {
     title: 'Reindeer Lineup',
     duration: 480,
-    brief: 'Nine reindeer stand in a secret order, 1 at the front. Each phone holds facts about the order. Read your facts out loud, work it out together, and the host arranges the reindeer on the shared screen. Two tries.'
+    brief: 'Nine reindeer stand in a secret order, 1 at the front. Each phone holds facts about the order. Read your facts out loud, work it out together, and the host arranges the reindeer on the shared screen. Every wrong lineup costs 30 seconds.'
   },
   suspect: {
     title: 'Sketch the Suspect',
     duration: 360,
-    brief: 'Someone stole the last present. Each phone holds a feature of the culprit. Call them out while the host builds the sketch, then reveal the lineup and pick the suspect. Two tries.'
+    brief: 'Someone stole the last present. Each phone holds a feature of the culprit. Call them out while the host builds the sketch, then reveal the lineup and pick the suspect. Every wrong pick costs 30 seconds.'
   },
   telephone: {
     title: 'Telephone',
     duration: 0, // computed from player count
-    brief: 'A secret Christmas scene is passed down a secret chain: draw it, describe the drawing, draw the description, and so on. Only the final result is shown. Pick the original scene from six options. Two tries.'
+    brief: 'A secret Christmas scene is passed down a secret chain: draw it, describe the drawing, draw the description, and so on. Only the final result is shown. Pick the original scene from six options. Every wrong pick costs 30 seconds.'
   }
 };
 

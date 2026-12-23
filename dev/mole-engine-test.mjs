@@ -170,7 +170,7 @@ check(lp.melody.filter((m, i) => m !== trueNotes[i]).length === sab.length, 'exa
 
 // Wrong, then right.
 let r = lib.submitAnswer(game, { answer: 'Baby Shark' });
-check(r.solved === false && r.penalty === 30 && game.task.triesLeft == null && game.task.penalty === 30, 'carol: wrong guess costs 30 s, no try limit');
+check(r.solved === false && r.penalty === 30 && !('triesLeft' in game.task) && game.task.penalty === 30, 'carol: wrong guess costs 30 s, no try limit');
 const startBefore = game.task.startedAt;
 r = lib.submitAnswer(game, { answer: 'Baby Shark Remix' });
 check(r.solved === false && game.task.penalty === 60 && startBefore - game.task.startedAt === 30000, 'second wrong guess costs another 30 s');
@@ -257,12 +257,17 @@ leakCheck('suspect');
   const matches = moleCl.filter(c => c.options.some(o => !o.isTrue && describesDecoy(o))).length;
   check(matches === moleCl.length, `all ${moleCl.length} of the mole's clues offer a false feature describing suspect #${tellIdx + 1}`);
   check(content.SUSPECT_ATTRS.every(a => decoyS[a.key] !== pub.lineup[game.task.secret.culprit][a.key]), 'tell suspect differs from the culprit in every feature');
-  // Fail it: two wrong picks.
+  // Wrong picks cost 30 s each and never end the task by themselves; running the clock out does.
   const culprit = game.task.secret.culprit;
   const wrongs = [0, 1, 2, 3, 4, 5].filter(i => i !== culprit);
-  lib.submitAnswer(game, { suspect: wrongs[0] });
+  const st = game.task.startedAt;
+  r = lib.submitAnswer(game, { suspect: wrongs[0] });
+  check(r.solved === false && !r.failed && r.penalty === 30 && st - game.task.startedAt === 30000 && game.task.status === 'active', 'suspect: a wrong pick costs 30 s, task goes on');
   r = lib.submitAnswer(game, { suspect: wrongs[1] });
-  check(r.failed === true && game.task.result.molePts === game.task.duration && game.task.result.teamPts === 0, `two wrong picks fails the task, mole takes the whole clock (${game.task.duration})`);
+  check(r.solved === false && !r.failed && game.task.penalty === 60 && game.task.status === 'active', 'suspect: a second wrong pick costs another 30 s, still no limit');
+  game.task.startedAt = Date.now() - (game.task.duration - 10) * 1000; // 10 s left
+  r = lib.submitAnswer(game, { suspect: wrongs[2] });
+  check(r.failed === true && game.task.result.molePts === game.task.duration && game.task.result.teamPts === 0, `a wrong pick with under 30 s left runs the clock out: mole takes the whole clock (${game.task.duration})`);
 }
 
 // Telephone

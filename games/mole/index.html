@@ -584,8 +584,7 @@
       return '';
     }
     function triesHtml(t) {
-      if (t.triesLeft == null) return `<span class="small">Wrong guesses cost 30 s${t.penalty ? ` · ${t.penalty} s lost so far` : ''}</span>`;
-      return `<span class="small">${t.triesLeft} ${t.triesLeft === 1 ? 'try' : 'tries'} left${t.lastWrong ? ' · last answer was wrong' : ''}</span>`;
+      return `<span class="small">Wrong answers cost 30 s${t.penalty ? ` · ${t.penalty} s lost so far` : ''}</span>`;
     }
 
     // ===== Audio =====
@@ -829,7 +828,7 @@
       boardTimer = setTimeout(async () => { boardTimer = null; const b = boardPending; boardPending = null; try { await api('action', Object.assign({}, state.session, { action: 'board', payload: { board: b } })); } catch (e) {} }, 250);
     }
     async function answerReindeer() {
-      try { const r = await doAction('answer', { order: boardOrder() }); if (r && !r.solved) toast(r.failed ? 'Wrong. Out of tries.' : 'Not right. One try left.', 'error'); } catch (e) {}
+      try { const r = await doAction('answer', { order: boardOrder() }); if (r && !r.solved) toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not right. 30 seconds off the clock.', 'error'); } catch (e) {}
     }
 
     // ===== Task: Suspect =====
@@ -906,7 +905,7 @@
     function sketchPick(key, id) { ui.sketch[key] = ui.sketch[key] === id ? undefined : id; render(true); syncBoard({ sketch: ui.sketch, revealed: ui.revealed }); }
     function revealLineup(v) { ui.revealed = v; render(true); syncBoard({ sketch: ui.sketch, revealed: v }); }
     async function answerSuspect() {
-      try { const r = await doAction('answer', { suspect: ui.suspectPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Not them. One try left.', 'error'); ui.suspectPick = null; } } catch (e) {}
+      try { const r = await doAction('answer', { suspect: ui.suspectPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not them. 30 seconds off the clock.', 'error'); ui.suspectPick = null; } } catch (e) {}
     }
 
     // ===== Task: Telephone =====
@@ -956,7 +955,7 @@
       else { const el = document.getElementById('tele-text'); const text = (el && el.value || '').trim() || '(ran out of time)'; doAction('telephoneSubmit', { text }).catch(() => {}); }
     }
     async function answerTelephone() {
-      try { const r = await doAction('answer', { choice: ui.optionPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong. Out of tries.' : 'Nope. One try left.', 'error'); ui.optionPick = null; } } catch (e) {}
+      try { const r = await doAction('answer', { choice: ui.optionPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Nope. 30 seconds off the clock.', 'error'); ui.optionPick = null; } } catch (e) {}
     }
 
     // Drawing pad lives outside #app so polling re-renders never wipe it.
@@ -1014,7 +1013,7 @@
         <div class="chain">${s.chain.map((st, i) => `<div class="step"><div class="k">Step ${i + 1} · ${st.kind}</div>${st.content == null ? '<span class="muted">(skipped)</span>' : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div>`;
       return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">
           <div class="big">${r.solved ? 'SOLVED' : 'FAILED'}</div>
-          <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}${t.penalty ? ` (incl. ${t.penalty} s of penalties)` : ''}` : (r.seconds >= t.duration ? 'the clock ran out' : 'out of tries')}</div>
+          <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}${t.penalty ? ` (incl. ${t.penalty} s of penalties)` : ''}` : 'the clock ran out'}</div>
           <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Mole +${r.molePts}</span></div>
         </div>
         <div class="panel shared">${detail}</div>

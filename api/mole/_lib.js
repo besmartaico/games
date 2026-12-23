@@ -233,8 +233,7 @@ function buildTask(game, type) {
     status: 'brief',
     duration: meta.duration,
     startedAt: null,
-    triesLeft: type === 'carol' ? null : 2,   // carol: unlimited guesses, 30 s penalty each
-    penalty: 0,
+    penalty: 0,   // unlimited guesses on every task; each wrong one costs WRONG_GUESS_PENALTY seconds
     board: null,
     secret: {},
     pub: {},
@@ -1037,24 +1036,15 @@ export function submitAnswer(game, payload) {
     return { ok: true, solved: true };
   }
   t.lastWrong = Date.now();
-  if (t.triesLeft == null) {
-    // Unlimited guesses, but each wrong one costs 30 seconds of clock (the clock may run out).
-    t.startedAt -= WRONG_GUESS_PENALTY * 1000;
-    t.penalty = (t.penalty || 0) + WRONG_GUESS_PENALTY;
-    pushLog(game, `Wrong guess on ${t.title}. ${WRONG_GUESS_PENALTY} seconds off the clock.`);
-    if (Date.now() > t.startedAt + t.duration * 1000) {
-      finishTask(game, false, solutionFor(t));
-      return { ok: true, solved: false, failed: true, penalty: WRONG_GUESS_PENALTY };
-    }
-    return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY };
-  }
-  t.triesLeft -= 1;
-  if (t.triesLeft <= 0) {
+  // Unlimited guesses, but each wrong one costs 30 seconds of clock (the clock may run out).
+  t.startedAt -= WRONG_GUESS_PENALTY * 1000;
+  t.penalty = (t.penalty || 0) + WRONG_GUESS_PENALTY;
+  pushLog(game, `Wrong answer on ${t.title}. ${WRONG_GUESS_PENALTY} seconds off the clock.`);
+  if (Date.now() > t.startedAt + t.duration * 1000) {
     finishTask(game, false, solutionFor(t));
-    return { ok: true, solved: false, failed: true };
+    return { ok: true, solved: false, failed: true, penalty: WRONG_GUESS_PENALTY };
   }
-  pushLog(game, `Wrong answer on ${t.title}. ${t.triesLeft} try left.`);
-  return { ok: true, solved: false, triesLeft: t.triesLeft };
+  return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY };
 }
 
 export function updateBoard(game, board) {
@@ -1113,7 +1103,7 @@ export function redactState(game, viewerId) {
   if (t) {
     task = {
       type: t.type, title: t.title, brief: t.brief, status: t.status,
-      duration: t.duration, startedAt: t.startedAt, pausedAt: t.pausedAt || null, triesLeft: t.triesLeft, penalty: t.penalty || 0,
+      duration: t.duration, startedAt: t.startedAt, pausedAt: t.pausedAt || null, penalty: t.penalty || 0,
       lastWrong: t.lastWrong || null,
       board: t.board, pub: t.pub, result: t.status === 'result' ? t.result : null
     };

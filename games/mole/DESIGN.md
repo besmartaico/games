@@ -17,11 +17,11 @@ and chooses what to show or say. Nobody can see what anyone else's phone says.
 
 - Every task has a time limit and is worth **a point a second**: a six-minute task is worth 360.
 - Every second the group uses goes to the **Mole pot**; every second left when they solve it goes to the **Team pot**. Fail, and the Mole takes the whole clock.
-- Name That Carol has unlimited guesses, but each wrong guess costs 30 seconds (so the short carol list cannot be brute-forced). The other tasks allow two tries, because six-option answers would otherwise be clicked through.
+- Every task has unlimited guesses, but each wrong answer costs 30 seconds of clock. The clock is the only limit: enough wrong answers run it out.
 - Solve it fast and most of the points go to the **Team pot**. Solve it slowly
   and most of it goes to the **Mole pot**. The split is linear: finishing at
   exactly half time is 50/50, so under half time the team is winning that task.
-- Fail the task (out of tries, or the clock runs out) and the whole clock goes
+- Fail the task (the clock runs out) and the whole clock goes
   to the Mole.
 - Both pots are on the shared screen all game; the clock also floats at the top of every phone once the header scrolls away.
 - The host can pause the clock (rehearsals, bathroom breaks): bots, deadlines and the clock all stand still, and no answer or play is accepted until it resumes.
@@ -62,7 +62,7 @@ The host drags tiles freely around the workbench to sort them and into the slots
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
 position"). Facts are read aloud; nothing is submitted. The host arranges the
-reindeer on the shared screen and submits. Two tries. The puzzle is generated
+reindeer on the shared screen and submits; a wrong lineup costs 30 seconds. The puzzle is generated
 fresh each game and checked to have exactly one solution.
 
 Mole menu for each fact: the true fact plus two false ones that fit the same
@@ -72,7 +72,7 @@ if the group later catches a contradiction, suspicion falls on whoever read it.
 ### 3. Sketch the Suspect (6 minutes)
 Each phone holds one or two features of the culprit ("The suspect wears a
 green scarf"). The host builds a composite sketch from what people call out,
-then reveals a lineup of six suspects and picks one. Two tries.
+then reveals a lineup of six suspects and picks one. A wrong pick costs 30 seconds.
 
 Mole menu: the true feature plus two false ones that match other suspects in
 the lineup.
@@ -82,7 +82,7 @@ A secret Christmas scene ("Santa stuck in a chimney") is passed down a secret
 chain of players: draw it, describe the drawing, draw the description, and so
 on, one step per player with a short per-step clock. The shared screen shows
 only the final result; the host picks the original scene from six options.
-Two tries. Then the whole chain is shown, with no names.
+A wrong pick costs 30 seconds. Then the whole chain is shown, with no names.
 
 The Mole has no special menu here. On their turn they can draw or write
 whatever they like, and the chain is anonymous.
