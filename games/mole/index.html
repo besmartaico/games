@@ -692,10 +692,10 @@
       const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
         ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody.</p>
-          <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')" ${pub.playsLeft > 0 ? '' : 'disabled'}>▶ Play the melody <span class="small">(${pub.playsLeft} left)</span></button></div>
+          <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')">▶ Play what is on the board</button></div>
           <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < pub.total ? `Place every tile first (${placed.size} of ${pub.total})` : 'Name the carol...'}" ${placed.size < pub.total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
           <p class="small" style="margin-top:6px">The carol can only be named once every tile is in its right place. Wrong names cost 30 s.</p>`
-          : `<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${pub.playsLeft} plays left. ${triesHtml(t)}</p>`}
+          : `<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${triesHtml(t)}</p>`}
         ${TV && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
       </div>`;
       return priv + shared;

@@ -165,10 +165,10 @@ check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden be
   let threw = false; try { lib.markRead(game, innocent, 0, 0); } catch (e) { threw = true; }
   check(threw, 'an innocent has no carol lines to mark');
 }
-// Host arranges the board and plays it: four plays, then no more.
+// Host arranges the board and plays it as often as they like.
 game.task.board.slots = [...game.task.secret.trueSlots];
-for (let i = 0; i < 4; i++) lib.playBoard(game);
-expectThrow(() => lib.playBoard(game), 'fifth play refused');
+for (let i = 0; i < 12; i++) lib.playBoard(game);
+check(game.task.pub.plays === 12 && !('playsLeft' in game.task.pub), 'no limit on playing the board');
 const lp = game.task.pub.lastPlay;
 check(lp && lp.melody.length === N && lp.melody.filter(m => m === content.FART).length === 1, 'played melody has the fart in the sabotaged slot');
 const trueNotes = game.task.secret.notes.map(n => n[0]);

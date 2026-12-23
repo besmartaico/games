@@ -5,7 +5,7 @@
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
-  TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, MAX_CAROL_PLAYS, FART, REINDEER,
+  TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, FART, REINDEER,
   TELEPHONE_PROMPTS, TELEPHONE_DRAW_SECONDS, TELEPHONE_TEXT_SECONDS, SUSPECT_ATTRS, ADJECTIVES
 } from './_content.js';
 import { BOT_NAMES, planTaskBots, planBotClueReading, planBotVotes, runBots } from './_bots.js';
@@ -370,7 +370,7 @@ function buildCarol(game, task) {
     submittedCount: 0,
     cluesOpen: false,
     tray: [],
-    playsLeft: MAX_CAROL_PLAYS,
+    plays: 0,
     lastPlay: null
   };
   task.board = { slots: new Array(N).fill(null) };
@@ -564,13 +564,11 @@ function carolClues(trueSlots) {
 export function playBoard(game) {
   const t = requireActive(game, 'carol');
   if (!t.pub.cluesOpen) throw new Error('Wait until every note is in');
-  if (t.pub.playsLeft <= 0) throw new Error('No plays left');
-  t.pub.playsLeft -= 1;
+  t.pub.plays += 1;
   const melody = (t.board.slots || []).map(l => (l && t.secret.tiles[l]) ? t.secret.tiles[l].midi : null);
   const beats = (t.board.slots || []).map(l => (l && t.secret.tiles[l]) ? t.secret.tiles[l].beats : 1);
-  t.pub.lastPlay = { id: Date.now(), melody, beats, playsLeft: t.pub.playsLeft };
-  pushLog(game, `Melody played. ${t.pub.playsLeft} plays left.`);
-  return { ok: true, playsLeft: t.pub.playsLeft };
+  t.pub.lastPlay = { id: Date.now(), melody, beats, n: t.pub.plays };
+  return { ok: true, plays: t.pub.plays };
 }
 
 // ============ Task: Reindeer Lineup ============

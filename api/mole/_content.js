@@ -9,7 +9,7 @@ export const TASK_META = {
   carol: {
     title: 'Name That Carol',
     duration: 600,
-    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Submit them blind. Once every note is in, the notes appear as anonymous tiles on the shared screen (tap any tile to hear it) and each of you gets a private clue for each of your notes. Read your clues aloud, work out the order together, and the host places the tiles. Play the whole melody from the shared screen (four plays only). Only once every tile is in its right place can you name the carol; every wrong name costs 30 seconds.'
+    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Submit them blind. Once every note is in, the notes appear as anonymous tiles on the shared screen (tap any tile to hear it) and each of you gets a private clue for each of your notes. Read your clues aloud, work out the order together, and the host places the tiles. Play what is on the board from the shared screen as often as you like. Only once every tile is in its right place can you name the carol; every wrong name costs 30 seconds.'
   },
   reindeer: {
     title: 'Reindeer Lineup',
@@ -30,7 +30,6 @@ export const TASK_META = {
 
 export const MAX_CAROL_NOTES = 20;
 export const NOTES_PER_PLAYER = 3;
-export const MAX_CAROL_PLAYS = 4;
 
 export const CAROLS = [
   {
