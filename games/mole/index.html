@@ -194,8 +194,11 @@
     .tiles .tile.playing { background: #2b3b1f; }
     .tiles .tile.locked { border-color: var(--team); background: #15301f; box-shadow: inset 0 0 0 1px #2bb67355; }
     .tiles .tile.locked .lb { color: #9fe0b5; }
-    .tiles .tile .lk { position: absolute; top: 1px; right: 2px; width: 22px; height: 20px; padding: 0; border: 0; background: transparent; font-size: 12px; line-height: 20px; cursor: pointer; opacity: 0.55; touch-action: manipulation; }
-    .tiles .tile .lk.on { opacity: 1; }
+    .strip.host .tile-slot { height: 72px; }
+    .strip .tile-slot.locked { border-style: solid; border-color: var(--team); }
+    .strip .tile-slot .lk { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; min-height: 0; padding: 0; border: 0; border-top: 1px dashed #3a4b5a; border-radius: 0 0 9px 9px; background: transparent; font-size: 13px; line-height: 23px; cursor: pointer; opacity: 0.6; touch-action: manipulation; }
+    .strip .tile-slot .lk:hover:not(:disabled) { background: #1b2a35; }
+    .strip .tile-slot .lk.on { opacity: 1; border-top-color: var(--team); }
     .review { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .review .rv { position: relative; height: 52px; border-radius: 10px; box-sizing: border-box; border: 1px solid var(--border); background: #15202b; flex: none; }
     .review .rv.ok { border-color: var(--team); background: #15301f; }
@@ -207,6 +210,7 @@
     .strip .tile-slot.wide { width: 86px; }
     .strip .tile-slot.wide .n { top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--dim); }
     .strip .tile-slot.wide .nbar { display: none; }
+    .strip.host .tile-slot.wide .n { top: 23px; }
     .check-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #1b2230; border: 1px solid var(--gold); font-size: 16px; }
     .nbar.inline { display: inline-block; height: 8px; border-radius: 4px; background: var(--team); vertical-align: middle; }
     .floatbar { position: fixed; top: 8px; left: 50%; transform: translate(-50%, -140%); z-index: 15; display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 999px; background: #0f1a24ee; border: 1px solid var(--border); box-shadow: 0 6px 20px #0008; transition: transform .2s; }
@@ -701,12 +705,12 @@
       const placed = new Set(slots.filter(Boolean));
       // Every slot is the same width (wide enough for the longest tile): the strip says nothing about which note goes where.
       const slotW = Math.max(tileW(2), ...pub.tray.map(x => tileW(x.beats)));
-      const strip = `<div class="strip">${slots.map((l, i) => `<div class="tile-slot" data-i="${i}" style="width:${slotW}px"><span class="n">${i + 1}</span></div>`).join('')}</div>`;
       const lk = lockedSet(g);
-      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''} ${lk.has(x.label) ? 'locked' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span>${lockBtn(g, x.label, placed.has(x.label))}</div>`).join('')}</div>`;
+      const strip = `<div class="strip ${host ? 'host' : ''}">${slots.map((l, i) => `<div class="tile-slot ${l && lk.has(l) ? 'locked' : ''}" data-i="${i}" style="width:${slotW}px"><span class="n">${i + 1}</span>${lockBtn(g, l)}</div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''} ${lk.has(x.label) ? 'locked' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
       const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
-        ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody. Tap a placed tile's padlock to lock it in place (green); tap again to free it.</p>
+        ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody. The padlock under a placed tile locks it in place (green); tap it again to free it.</p>
           <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')">▶ Play what is on the board</button></div>
           ${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}
           <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < pub.total ? `Place every tile first (${placed.size} of ${pub.total})` : 'Name the carol...'}" ${placed.size < pub.total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
@@ -725,10 +729,12 @@
       ui.locked = ui.locked.includes(label) ? ui.locked.filter(l => l !== label) : [...ui.locked, label];
       render(true); syncBoard({ slots: ui.slots, bench: ui.bench, locked: ui.locked });
     }
-    function lockBtn(g, label, placed) {
-      if (!isHost(g) || !placed) return '';
+    // The padlock sits in the slot, under the tile, so a tap on the tile itself only ever plays it.
+    function lockBtn(g, label) {
+      if (!isHost(g) || !label) return '';
       const on = lockedSet(g).has(label);
-      return `<button class="lk ${on ? 'on' : ''}" title="${on ? 'Unlock' : 'Lock in place'}" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();toggleLock('${label}')">${on ? '🔒' : '🔓'}</button>`;
+      // pointerup, not click: a pointerdown elsewhere on the board calls preventDefault, which can swallow the click.
+      return `<button class="lk ${on ? 'on' : ''}" title="${on ? 'Unlock' : 'Lock in place'}" onpointerup="toggleLock('${label}')" onclick="event.preventDefault()">${on ? '🔒' : '🔓'}</button>`;
     }
     function boardSlots(g, n) {
       const t = g.task;
@@ -848,8 +854,8 @@
         <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
           ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.kind === 'full' ? 'true' : 'soft'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.kind === 'full' ? 'true' : 'soft'}">${c.read === oi ? 'read ✓' : (o.kind === 'full' ? 'full' : 'padded')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
-      const strip = `<div class="strip">${slots.map((n, i) => `<div class="tile-slot wide" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span></div>`).join('')}</div>`;
-      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''} ${lockedSet(g).has(n) ? 'locked' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}${lockBtn(g, n, placed.has(n))}</div>`).join('')}</div>`;
+      const strip = `<div class="strip ${host ? 'host' : ''}">${slots.map((n, i) => `<div class="tile-slot wide ${n && lockedSet(g).has(n) ? 'locked' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span>${lockBtn(g, n)}</div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''} ${lockedSet(g).has(n) ? 'locked' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}</div>`).join('')}</div>`;
       const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
         ${host ? `<p class="small" style="margin-top:8px">Drag the reindeer around the workbench to sort them, and into the slots. Dropping on a full slot swaps the two.</p>
