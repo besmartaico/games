@@ -1,8 +1,9 @@
 // The Christmas Mole — shared game logic, storage and per-viewer redaction.
 // Used by every /api/mole/* endpoint. The server is the only place that knows
-// who the Mole is, which pieces belong to whom, and the answers.
+// who the Naughty Lister is, which pieces belong to whom, and the answers.
 
 import { createClient } from '@supabase/supabase-js';
+import { pickStory, ending as storyEnding, BRIEFING } from './_story.js';
 import crypto from 'crypto';
 import {
   TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, FART, REINDEER,
@@ -180,7 +181,7 @@ export function addPlayer(game, name) {
 
 // Bots fill seats so one person can test the whole game. They play on the
 // server (see _bots.js): they submit notes, read their clues aloud in the
-// table talk feed, draw and describe in Telephone, and vote. A bot can be the Mole.
+// table talk feed, draw and describe in Telephone, and vote. A bot can be the Naughty Lister.
 export function addBot(game) {
   if (game.status !== 'lobby') throw new Error('Game already started');
   if (game.players.length >= MAX_PLAYERS) throw new Error('Game is full');
@@ -200,7 +201,7 @@ export function removeBot(game) {
 }
 
 // moleMode (host's choice in the lobby, only offered when bots are present):
-// 'random' (default), 'host' (the host is the Mole), 'bot' (a bot is the Mole).
+// 'random' (default), 'host' (the host is the Naughty Lister), 'bot' (a bot is the Naughty Lister).
 export function startGame(game, moleMode) {
   if (game.status !== 'lobby') throw new Error('Already started');
   if (game.players.length < MIN_PLAYERS) throw new Error(`Need at least ${MIN_PLAYERS} players`);
@@ -210,9 +211,10 @@ export function startGame(game, moleMode) {
   game.mole = pick(pool).id;
   game.players.forEach((p, i) => { p.seat = i + 1; }); // join order; shown next to every name
   game.tells = [];
+  game.story = pickStory(Math.random); // which town, which offence: the ending is written when the vote closes
   game.status = 'playing';
   game.state = { phase: 'role' };
-  pushLog(game, `Game started with ${game.players.length} players. Someone is the Mole.`);
+  pushLog(game, `Game started with ${game.players.length} players. Someone is the Naughty Lister.`);
   return game;
 }
 
@@ -265,8 +267,8 @@ export function beginTask(game) {
 
 function finishTask(game, solved, solution) {
   const t = game.task;
-  // A point a second: every second used (penalties included) goes to the Mole,
-  // every second left on the clock goes to the Team. A fail gives the Mole the whole clock.
+  // A point a second: every second used (penalties included) goes to the Naughty Lister,
+  // every second left on the clock goes to the Elves. A fail gives the Naughty Lister the whole clock.
   const seconds = clamp(Math.round(((t.pausedAt || Date.now()) - t.startedAt) / 1000), 0, t.duration);
   const teamPts = solved ? t.duration - seconds : 0;
   const molePts = t.duration - teamPts;
@@ -277,8 +279,8 @@ function finishTask(game, solved, solution) {
   recordTell(game, t);
   game.history.push({ idx: game.taskIdx, type: t.type, title: t.title, solved, seconds: Math.round(seconds), teamPts, molePts });
   pushLog(game, solved
-    ? `${t.title} solved in ${Math.round(seconds)}s. Team +${teamPts}, Mole +${molePts}.`
-    : `${t.title} failed. Mole +${molePts}.`);
+    ? `${t.title} solved in ${Math.round(seconds)}s. Elves +${teamPts}, Naughty Lister +${molePts}.`
+    : `${t.title} failed. Naughty Lister +${molePts}.`);
 }
 
 export function nextTask(game) {
@@ -291,7 +293,7 @@ export function nextTask(game) {
     game.task = null;
     game.state = { phase: 'accuse' };
     game.votes = {};
-    pushLog(game, 'All tasks done. Who is the Mole?');
+    pushLog(game, 'All tasks done. Who is the Naughty Lister?');
     planBotVotes(game);
   }
   return game;
@@ -408,7 +410,7 @@ export function submitNote(game, playerId, n, choice) {
   return { ok: true };
 }
 
-// One tap submits all of a player's notes. choices: { "1": "true"|"off"|"fart", ... } (Mole only; ignored for others)
+// One tap submits all of a player's notes. choices: { "1": "true"|"off"|"fart", ... } (Naughty Lister only; ignored for others)
 export function submitNotes(game, playerId, choices) {
   const t = requireActive(game, 'carol');
   const sec = t.secret.deal[playerId] || [];
@@ -433,7 +435,7 @@ function openClues(game, t) {
   for (const p of game.players) {
     for (const s of t.secret.deal[p.id]) {
       const sab = s.choice !== 'true';
-      // Tell: sabotaged tiles are labelled with the letters of the Mole's name, in order.
+      // Tell: sabotaged tiles are labelled with the letters of the Naughty Lister's name, in order.
       const label = (p.id === game.mole && sab && k < letters.length) ? letters[k++] : free.pop();
       const midi = s.choice === 'fart' ? FART : s.choice === 'off' ? offPitch(s.midi) : s.midi;
       tiles[label] = { slot: s.pos, midi, beats: s.beats, pid: p.id, sab };
@@ -449,7 +451,7 @@ function openClues(game, t) {
   t.secret.clueDefs = structured;
   t.pub.tray = shuffle(Object.keys(tiles)).map(l => ({ label: l, beats: tiles[l].beats, midi: tiles[l].midi }));
   t.pub.cluesOpen = true;
-  // Each player's clues stay on their own phone, to be read aloud. Every clue is true; the Mole
+  // Each player's clues stay on their own phone, to be read aloud. Every clue is true; the Naughty Lister
   // alone gets a menu per clue: the full line plus two padded ones that are true but say less.
   for (const p of game.players) {
     const mine = t.perPlayer[p.id];
@@ -581,7 +583,7 @@ function evalClue(c, pos) {
 
 // Every fact has two or three phrasings and the choice (c.w) is made when the fact is dealt.
 // The phrasings share one vocabulary (behind, spot, apart, half, not...), so no word gives
-// away whether a line was dealt in full or padded by the Mole.
+// away whether a line was dealt in full or padded by the Naughty Lister.
 const WORDINGS = {
   slot: [c => `${c.a} is in position ${c.k}.`, c => `${c.a} is in spot ${c.k}.`],
   front: [c => `${c.a} is at the very front, leading the sleigh.`, c => `${c.a} is in spot 1.`, c => `${c.a} is leading the sleigh.`],
@@ -718,7 +720,7 @@ function buildReindeer(game, task) {
   const seat = (playerById(game, game.mole) || {}).seat || 1;
   for (let attempt = 0; attempt < 12; attempt++) {
     const puzzle = generateReindeerPuzzle(game.players.length);
-    const tellDeer = puzzle.order[(seat - 1) % 9]; // the reindeer standing in the Mole's seat number
+    const tellDeer = puzzle.order[(seat - 1) % 9]; // the reindeer standing in the Naughty Lister's seat number
     const clues = puzzle.clues.map(worded);
     // A fact can be padded only if it is about the tell reindeer and the padded line still names it.
     const padFor = (c) => {
@@ -727,7 +729,7 @@ function buildReindeer(game, task) {
     };
     const paddable = clues.map((c, i) => padFor(c) ? i : -1).filter(i => i >= 0);
     if (!paddable.length) continue;
-    // Deal round-robin; make sure the Mole's hand holds at least one paddable fact.
+    // Deal round-robin; make sure the Naughty Lister's hand holds at least one paddable fact.
     let order = shuffle(game.players.map(p => p.id));
     let mi = order.indexOf(game.mole);
     let ok = false;
@@ -736,7 +738,7 @@ function buildReindeer(game, task) {
       if (!ok) { order = shuffle(order); mi = order.indexOf(game.mole); }
     }
     if (!ok) {
-      // Swap one paddable fact into a Mole slot.
+      // Swap one paddable fact into a Naughty Lister slot.
       const from = paddable[0];
       const to = clues.findIndex((_, i) => i % order.length === mi);
       if (to < 0) continue;
@@ -883,7 +885,7 @@ function suspectCandidates(lineup, culprit) {
 function buildSuspect(game, task) {
   const n = game.players.length;
   const seat = (playerById(game, game.mole) || {}).seat || 1;
-  const tellIdx = (seat - 1) % LINEUP_SIZE; // the line number the Mole's padded clues lean on
+  const tellIdx = (seat - 1) % LINEUP_SIZE; // the line number the Naughty Lister's padded clues lean on
   for (let attempt = 0; attempt < 60; attempt++) {
     // The line: the culprit, a twin that differs in exactly one feature, and eight more faces,
     // all distinct, each sharing at least two features with the culprit so no clue clears the room.
@@ -931,7 +933,7 @@ function buildSuspect(game, task) {
     for (const x of filler) { if (dealt.length >= total) break; dealt.push(x); used.add(x.text); }
     if (dealt.length < n) continue;
 
-    // Padded lines for the Mole: true clues that rule out strictly fewer faces than the full line
+    // Padded lines for the Naughty Lister: true clues that rule out strictly fewer faces than the full line
     // (a strict subset, so nothing the padded line says is ever at odds with the full one), preferring
     // ones that name suspect #tell.
     // Same feature first, so the padded line reads as a weaker version of the same statement;
@@ -954,7 +956,7 @@ function buildSuspect(game, task) {
     task.pub = { lineup };
     task.board = { crossed: [] };
 
-    // Deal: the Mole first gets a clue that has a padded form, core clues spread across the table, then the rest.
+    // Deal: the Naughty Lister first gets a clue that has a padded form, core clues spread across the table, then the rest.
     const order = shuffle(game.players.map(p => p.id));
     game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
     const moleFirst = pick(withNamed.length ? withNamed : withPad);
@@ -974,11 +976,11 @@ function buildSuspect(game, task) {
   throw new Error('Could not build a suspect lineup');
 }
 
-// The Mole taps the line they actually read aloud, so the finale can show it.
+// The Naughty Lister taps the line they actually read aloud, so the finale can show it.
 export function markRead(game, playerId, clueIdx, optIdx) {
   const t = game.task;
   if (!t || t.status !== 'active' || !['carol', 'reindeer', 'suspect'].includes(t.type)) throw new Error('Nothing to mark');
-  if (!isMole(game, playerId)) throw new Error('Only the Mole marks lines');
+  if (!isMole(game, playerId)) throw new Error('Only the Naughty Lister marks lines');
   const clue = (t.perPlayer[playerId].clues || [])[Number(clueIdx)];
   if (!clue || !clue.options || !clue.options[Number(optIdx)]) throw new Error('No such line');
   clue.read = Number(optIdx);
@@ -1051,8 +1053,8 @@ export function telephoneJudge(game, correct) {
   return { ok: true, solved: false, penalty: WRONG_GUESS_PENALTY, round: t.pub.round };
 }
 
-// When it is the Mole's turn to describe, offer three ready-made wrong descriptions.
-// Each starts with a word that begins with the Mole's initial: the round's tell.
+// When it is the Naughty Lister's turn to describe, offer three ready-made wrong descriptions.
+// Each starts with a word that begins with the Naughty Lister's initial: the round's tell.
 export function ensureDecoys(game) {
   const t = game.task;
   if (!t || t.type !== 'telephone' || t.pub.guessing || t.pub.stepKind !== 'text') return;
@@ -1133,9 +1135,9 @@ export function telephoneInputFor(t) {
 }
 
 // ============ Tells ============
-// Every sabotage leaves a small trace that points at the Mole. recordTell
+// Every sabotage leaves a small trace that points at the Naughty Lister. recordTell
 // stores what happened in each round; tellLines turns it into the finale
-// walkthrough once the Mole is revealed.
+// walkthrough once the Naughty Lister is revealed.
 function recordTell(game, t) {
   const mole = playerById(game, game.mole);
   const seat = mole ? mole.seat : 0;
@@ -1191,17 +1193,17 @@ function tellLines(game) {
       const parts = [];
       if (nS) parts.push(`sabotaged ${nS} note${nS > 1 ? 's' : ''} (tile${nS > 1 ? 's' : ''} ${d.tiles.join(', ')})`);
       if (nL) parts.push(`read ${nL} padded clue${nL > 1 ? 's' : ''} aloud, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}`);
-      what = parts.length ? `The Mole ${parts.join(' and ')}.` : (d.unmarked ? 'The Mole never marked which clues they read.' : 'The Mole left every note alone and read every clue in full.');
-      how = nS ? `Sabotaged tiles are labelled with the letters of the Mole's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.${nL ? ' A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.' : ''}` : nL ? 'A padded clue says "somewhere", "within" or "half". No dealt clue ever does. Who read one?' : 'No sabotage, no letters, no trace.';
+      what = parts.length ? `The Naughty Lister ${parts.join(' and ')}.` : (d.unmarked ? 'The Naughty Lister never marked which clues they read.' : 'The Naughty Lister left every note alone and read every clue in full.');
+      how = nS ? `Sabotaged tiles are labelled with the letters of the Naughty Lister's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.${nL ? ' A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.' : ''}` : nL ? 'A padded clue says "somewhere", "within" or "half". No dealt clue ever does. Who read one?' : 'No sabotage, no letters, no trace.';
     } else if (r.type === 'reindeer') {
-      what = r.strength ? `The Mole padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every fact in full.');
-      how = r.strength ? (d.tellDeer ? `Every padded fact the Mole read was about ${d.tellDeer}, who stood in position ${d.pos}. ${name} was seat #${seat}. The words gave nothing away; the reindeer did.` : 'Recorded by an older build: the wording was the trace.') : 'Nothing padded, nothing to find.';
+      what = r.strength ? `The Naughty Lister padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Naughty Lister never marked which lines they read.' : 'The Naughty Lister read every fact in full.');
+      how = r.strength ? (d.tellDeer ? `Every padded fact the Naughty Lister read was about ${d.tellDeer}, who stood in position ${d.pos}. ${name} was seat #${seat}. The words gave nothing away; the reindeer did.` : 'Recorded by an older build: the wording was the trace.') : 'Nothing padded, nothing to find.';
     } else if (r.type === 'suspect') {
-      what = r.strength ? `The Mole read ${r.strength} padded clue${r.strength > 1 ? 's' : ''}, true but ruling out fewer faces: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Mole never marked which lines they read.' : 'The Mole read every clue in full.');
+      what = r.strength ? `The Naughty Lister read ${r.strength} padded clue${r.strength > 1 ? 's' : ''}, true but ruling out fewer faces: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Naughty Lister never marked which lines they read.' : 'The Naughty Lister read every clue in full.');
       how = r.strength ? (d.named ? `${d.named === r.strength ? 'Every one of them' : `${d.named} of them`} leaned on suspect #${(d.tellIdx || 0) + 1}, who was never the culprit. ${name} was seat #${seat}.` : 'They named no one; the only trace is that they ruled out less than the clues around them.') : 'No padding, no pointer.';
     } else if (r.type === 'telephone') {
-      what = r.strength ? `The Mole planted the description "${d.decoyText}".` : d.described ? 'The Mole wrote their own description.' : 'The Mole only drew this round.';
-      how = r.strength ? `The Mole's ready-made decoys all begin with a word starting with their initial. ${name} starts with ${d.initial}.` : 'No decoy, no initial.';
+      what = r.strength ? `The Naughty Lister planted the description "${d.decoyText}".` : d.described ? 'The Naughty Lister wrote their own description.' : 'The Naughty Lister only drew this round.';
+      how = r.strength ? `The Naughty Lister's ready-made decoys all begin with a word starting with their initial. ${name} starts with ${d.initial}.` : 'No decoy, no initial.';
     }
     return { title: r.title, strength: r.strength, what, how };
   });
@@ -1354,18 +1356,21 @@ function resolveVote(game) {
   const accused = top > 0 && leaders.length === 1 ? leaders[0] : null;
   let winner, reason;
   if (accused && accused === game.mole) {
-    winner = 'team'; reason = `The group named the Mole with ${top} vote${top > 1 ? 's' : ''}.`;
+    winner = 'team'; reason = `The Elves named the Naughty Lister with ${top} vote${top > 1 ? 's' : ''}.`;
   } else if (accused) {
-    winner = 'mole'; reason = `The group accused ${playerById(game, accused).name}, who was innocent.`;
+    winner = 'mole'; reason = `The Elves accused ${playerById(game, accused).name}, who was innocent.`;
   } else {
     const split = top > 0 ? 'The vote was split with no name on top.' : 'Nobody voted.';
-    if (game.pots.team > game.pots.mole) { winner = 'team'; reason = `${split} The Team pot was bigger.`; }
-    else { winner = 'mole'; reason = game.pots.team === game.pots.mole ? `${split} The pots were tied, and ties go to the Mole.` : `${split} The Mole pot was bigger.`; }
+    if (game.pots.team > game.pots.mole) { winner = 'team'; reason = `${split} The Elf pot was bigger.`; }
+    else { winner = 'mole'; reason = game.pots.team === game.pots.mole ? `${split} The pots were tied, and ties go to the Naughty Lister.` : `${split} The Naughty pot was bigger.`; }
   }
-  game.outcome = { winner, reason, accused, tally, tells: tellLines(game) };
+  const moleName = playerById(game, game.mole).name;
+  const accusedName = accused && accused !== game.mole ? playerById(game, accused).name : null;
+  const story = storyEnding(game.story || pickStory(Math.random), moleName, winner, accusedName, !!accused);
+  game.outcome = { winner, reason, accused, tally, tells: tellLines(game), story };
   game.state = { phase: 'gameOver' };
   game.status = 'finished';
-  pushLog(game, `${winner === 'team' ? 'TEAM' : 'MOLE'} WINS. ${reason}`);
+  pushLog(game, `${winner === 'team' ? 'THE ELVES' : 'THE NAUGHTY LISTER'} WINS. ${reason}`);
 }
 
 // ============ Per-viewer redaction ============
@@ -1408,6 +1413,7 @@ export function redactState(game, viewerId) {
     status: game.status,
     players: game.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, seat: p.seat || null })),
     tvLive: !!(game.tvSeen && Date.now() - game.tvSeen < 15000),
+    briefing: game.state.phase === 'role' ? BRIEFING : undefined,
     pots: game.pots,
     taskIdx: game.taskIdx,
     taskCount: game.taskPlan.length,

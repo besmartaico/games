@@ -10,7 +10,7 @@
 //   Telephone  take their turn when it comes: draw (an SVG doodle with the words
 //              scrawled on it, so the chain still carries information) or describe.
 //   Vote       vote 8-40 s after the vote opens, saying who they picked.
-// A Mole bot sabotages: wrong notes (sometimes the fart), false facts, decoy
+// A Naughty Lister bot sabotages: wrong notes (sometimes the fart), false facts, decoy
 // descriptions, and a vote for an innocent.
 import { TELEPHONE_PROMPTS } from './_content.js';
 import {
@@ -40,7 +40,7 @@ export function planTaskBots(game) {
     const mole = b.id === game.mole;
     const mine = t.perPlayer[b.id] || {};
     if (t.type === 'carol') {
-      // Bots submit all their notes at once, somewhere in the first 40 s. A Mole bot
+      // Bots submit all their notes at once, somewhere in the first 40 s. A Naughty Lister bot
       // sabotages each note with a 35% chance (one in four of those is the fart).
       const choices = {};
       (mine.notes || []).forEach(n => {
@@ -50,7 +50,7 @@ export function planTaskBots(game) {
       q.push({ at, bot: b.id, kind: 'notes', choices });
       q.push({ at: at + rnd(1500, 5000), bot: b.id, kind: 'say', text: pick(NOTE_DONE) });
     } else if (t.type === 'reindeer' || t.type === 'suspect') {
-      // Bots read their facts aloud. A Mole bot reads a padded (reindeer) or false (suspect) line 40% of the time.
+      // Bots read their facts aloud. A Naughty Lister bot reads a padded (reindeer) or false (suspect) line 40% of the time.
       (mine.clues || []).forEach((c, i) => {
         let text = c.text, optIdx = null;
         if (c.options) {
@@ -79,7 +79,7 @@ export function planBotClueReading(game, t) {
     const mine = t.perPlayer[b.id] || {};
     (mine.clues || []).forEach((c, i) => {
       const item = { at: now + 4000 + bi * 2000 + i * 8000 + rnd(0, 4000), bot: b.id, kind: 'say', text: pick(CLUE_LEAD) + c.text };
-      if (c.options) { // the Mole bot reads a padded line 40% of the time, and marks what it read
+      if (c.options) { // the Naughty Lister bot reads a padded line 40% of the time, and marks what it read
         const pad = Math.random() < 0.4;
         const idx = c.options.findIndex(o => pad ? o.kind === 'soft' : o.kind === 'full');
         const optIdx = idx >= 0 ? idx : c.options.findIndex(o => o.kind === 'full');

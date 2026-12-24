@@ -13,18 +13,20 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #07131a; --bg-2: #0b1d26; --panel: #0f2430; --panel-2: #143241; --border: #1f4050;
-      --gold: #f2c14e; --gold-glow: rgba(242,193,78,0.35); --red: #d7263d; --green: #2bb673;
-      --text: #f3f6f4; --dim: #9fb3b9; --faint: #5d7580; --team: #4cc9f0; --mole: #f25f5c;
+      --bg: #061510; --bg-2: #0a2219; --panel: #0d2a1e; --panel-2: #123a29; --border: #1f5a3c;
+      --gold: #f5c84c; --gold-glow: rgba(245,200,76,0.35); --red: #d4232f; --green: #2fb86a;
+      --text: #f6f3ec; --dim: #a9c0b2; --faint: #5f8370; --team: #5ee08a; --mole: #ff5a5a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body { background: var(--bg); }
     body {
       font-family: 'Inter', sans-serif; color: var(--text);
-      background: radial-gradient(1200px 600px at 50% -10%, #12303d 0%, var(--bg) 60%);
+      background: radial-gradient(1200px 600px at 50% -10%, #14422c 0%, var(--bg) 60%);
       min-height: 100vh; padding: 14px; max-width: 760px; margin: 0 auto;
     }
     body.tv { max-width: 1400px; padding: 24px 32px; font-size: 18px; }
+    body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 30; pointer-events: none;
+      background: repeating-linear-gradient(135deg, var(--red) 0 12px, #fff 12px 24px, var(--green) 24px 36px, #fff 36px 48px); }
     h1 { font-family: 'Bebas Neue', sans-serif; font-size: 36px; color: var(--gold); text-shadow: 0 0 18px var(--gold-glow); letter-spacing: 0.04em; }
     h2 { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--gold); letter-spacing: 0.05em; margin-bottom: 10px; }
     h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 8px; font-weight: 700; }
@@ -87,16 +89,18 @@
     .pot { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); }
     .pot .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
     .pot .val { font-family: 'Bebas Neue', sans-serif; font-size: 34px; line-height: 1; }
-    .pot.team { background: rgba(76,201,240,0.08); } .pot.team .val { color: var(--team); }
-    .pot.mole { background: rgba(242,95,92,0.08); } .pot.mole .val { color: var(--mole); }
+    .pot.team { background: rgba(94,224,138,0.08); } .pot.team .val { color: var(--team); }
+    .pot.mole { background: rgba(255,90,90,0.10); } .pot.mole .val { color: var(--mole); }
     body.tv .pot .val { font-size: 60px; } body.tv .pot .lbl { font-size: 15px; }
     .potbar { height: 8px; border-radius: 999px; background: var(--mole); overflow: hidden; margin-top: 8px; }
     .potbar > div { height: 100%; background: var(--team); }
 
     /* Role card */
     .role-card { border-radius: 18px; padding: 28px 18px; text-align: center; cursor: pointer; border: 2px dashed var(--border); min-height: 180px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
-    .role-card.shown.mole { border: 2px solid var(--mole); background: linear-gradient(180deg, #2a1012, var(--panel)); }
-    .role-card.shown.det { border: 2px solid var(--team); background: linear-gradient(180deg, #0d2a36, var(--panel)); }
+    .role-card.shown.mole { border: 2px solid var(--mole); background: linear-gradient(180deg, #3a1014, var(--panel)); }
+    .role-card.shown.det { border: 2px solid var(--team); background: linear-gradient(180deg, #0f3a22, var(--panel)); }
+    .story p { margin-bottom: 10px; line-height: 1.5; } .story p:last-child { margin-bottom: 0; }
+    body.tv .story p { font-size: 1.15em; }
     .role-card .big { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 0.08em; }
 
     /* Carol */
@@ -180,8 +184,9 @@
 
     /* Result and game over */
     .result-banner { text-align: center; padding: 18px; border-radius: 14px; }
-    .result-banner.win { background: rgba(43,182,115,0.12); border: 1px solid var(--green); }
-    .result-banner.lose { background: rgba(215,38,61,0.12); border: 1px solid var(--red); }
+    .result-banner.win { background: rgba(47,184,106,0.14); border: 1px solid var(--green); }
+    .result-banner.lose { background: rgba(212,35,47,0.16); border: 1px solid var(--red); }
+    .result-banner .sub { margin-top: 6px; font-size: 1.1em; }
     .result-banner .big { font-family: 'Bebas Neue', sans-serif; font-size: 38px; letter-spacing: 0.08em; }
     body.tv .result-banner .big { font-size: 64px; }
     table.recap { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -441,7 +446,7 @@
         <div class="stack">
           <div class="center" style="padding:10px 0 4px">
             <h1>🎄 The Christmas Mole</h1>
-            <p class="muted">Solve Christmas tasks together. One of you is secretly working against the room.</p>
+            <p class="muted">Someone stole the toys, and they had a key. Finish the night's jobs, catch the Naughty Lister, save Christmas.</p>
           </div>
           <div class="panel">
             <h2>Join a room</h2>
@@ -461,12 +466,12 @@
           <details class="panel">
             <summary>How it works</summary>
             <div class="stack" style="margin-top:10px;font-size:14px;line-height:1.5">
-              <p><b>Four tasks</b>, each on a clock, and <b>a point a second</b>. Every player's phone holds part of the solution. Every second you take goes to the <b style="color:var(--mole)">Mole</b>; every second left when you solve it goes to the <b class="gold">Team</b>. Fail, and the Mole takes the whole clock.</p>
-              <p><b>One player is the Mole.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
-              <p><b>Every sabotage leaves a trace.</b> Somewhere in each round, something small points at the Mole: a letter, a number, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
-              <p><b>At the end, vote.</b> Whoever gets the most votes is accused. If that is the Mole, the team wins no matter the score. If it is an innocent, the Mole wins. A tie at the top accuses nobody, and the bigger pot wins (ties to the Mole).</p>
+              <p><b>Four tasks</b>, each on a clock, and <b>a point a second</b>. Every player's phone holds part of the solution. Every second you take goes to the <b style="color:var(--mole)">Naughty Lister</b>; every second left when you solve it goes to the <b class="gold">Elves</b>. Fail, and the Naughty Lister takes the whole clock.</p>
+              <p><b>One player is the Naughty Lister.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
+              <p><b>Every sabotage leaves a trace.</b> Somewhere in each round, something small points at the Naughty Lister: a letter, a number, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
+              <p><b>At the end, vote.</b> Whoever gets the most votes is accused. If that is the Naughty Lister, the Elves win no matter the score. If it is an innocent, the Naughty Lister wins. A tie at the top accuses nobody, and the bigger pot wins (ties to the Naughty Lister).</p>
               <p class="small">Shared screen: open <b>${esc(location.origin + location.pathname)}?tv=CODE</b> on a TV browser.</p>
-              <p class="small">Testing alone? Host a room and add bots in the lobby. They play every task and vote, and one of them can be the Mole.</p>
+              <p class="small">Testing alone? Host a room and add bots in the lobby. They play every task and vote, and one of them can be the Naughty Lister.</p>
             </div>
           </details>
           <p class="center small"><a href="/" style="color:var(--dim)">← BeSmart Games</a></p>
@@ -502,8 +507,8 @@
           </div>
           ${TV ? `<p class="center muted">Waiting for the host to start...</p>` : host
             ? `${bots ? `<div class="panel"><h3>Testing with bots</h3>
-                 <p class="small" style="margin-bottom:8px">Bots submit notes, read their clues aloud in the table talk feed, take their Telephone turns and vote. One of them can be the Mole.</p>
-                 <div class="row" style="gap:8px;flex-wrap:wrap"><label class="small">Who is the Mole?</label>
+                 <p class="small" style="margin-bottom:8px">Bots submit notes, read their clues aloud in the table talk feed, take their Telephone turns and vote. One of them can be the Naughty Lister.</p>
+                 <div class="row" style="gap:8px;flex-wrap:wrap"><label class="small">Who is the Naughty Lister?</label>
                    <select id="mole-mode"><option value="random">Random (bots included)</option><option value="bot">A bot</option><option value="host">Me</option></select></div></div>` : ''}
                <button class="primary" onclick="startGame()" ${can ? '' : 'disabled'}>${can ? 'Start the game' : 'Need at least 3 players'}</button>
                <div class="row" style="gap:8px;justify-content:center"><button class="small" onclick="doAction('addBot')" ${g.players.length >= 12 ? 'disabled' : ''}>🤖 Add a bot</button>${bots ? `<button class="small" onclick="doAction('removeBot')">Remove a bot</button>` : ''}</div>
@@ -517,9 +522,12 @@
 
     // ----- Role reveal -----
     function renderRole(app, g) {
+      const b = g.briefing;
+      const briefingHtml = b ? `<div class="panel story"><h3>${esc(b.title)}</h3>${b.paras.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : '';
       if (TV || !isPlayer(g)) {
         app.innerHTML = `<div class="stack center" style="padding-top:30px">
-          <h1>Roles are dealt</h1>
+          <h1>🎄 The briefing</h1>
+          <div style="text-align:left">${briefingHtml}</div>
           <p class="muted" style="font-size:1.2em">Everyone: tap the card on your phone to see your role. Keep it to yourself.</p>
           <div class="panel">${playersHtml(g)}</div>
           ${isHost(g) ? `<button class="primary" onclick="doAction('beginTasks')">Everyone has looked. Begin the tasks</button>` : ''}
@@ -532,17 +540,18 @@
           <h2 class="center">Your role</h2>
           <div class="role-card ${ui.roleShown ? 'shown ' + (mole ? 'mole' : 'det') : ''}" onclick="ui.roleShown=!ui.roleShown;render(true)">
             ${ui.roleShown ? (mole
-              ? `<div class="big" style="color:var(--mole)">You are THE MOLE</div>
-                 <p>Blend in. On every task your phone shows the true piece <b>and</b> wrong ones. Use whichever you like. Slow the room down. Nobody can see your screen.</p>
-                 <p class="small">Careful: every sabotage leaves a small trace that points at you. Lie a lot and a sharp detective can follow the trail.</p>
-                 <p class="small">You win if the Mole pot is bigger at the end, or if the room pins it on an innocent player.</p>`
-              : `<div class="big" style="color:var(--team)">You are a DETECTIVE</div>
-                 <p>Work fast, work together. Everything on your phone is true. Someone in the room is lying.</p>
-                 <p class="small">Every sabotage leaves a small trace: a letter, a number, a word. Watch for patterns.</p>
-                 <p class="small">The team wins by out-scoring the Mole, or by naming them in the final vote.</p>`)
+              ? `<div class="big" style="color:var(--mole)">You are THE NAUGHTY LISTER</div>
+                 <p>You stole the toys. You have the key. You are wearing the hat so nobody asks questions. On every task your phone shows the true piece <b>and</b> ways to muddy it. Slow the Elves down. Nobody can see your screen.</p>
+                 <p class="small">Careful: every bit of mischief leaves a small trace that points at you. Overdo it and a sharp Elf can follow the trail to Santa's office.</p>
+                 <p class="small">You win if the Naughty pot is bigger at the end, or if the Elves march an innocent to Santa.</p>`
+              : `<div class="big" style="color:var(--team)">You are an ELF</div>
+                 <p>Work fast, work together. Everything on your phone is true. Someone at this table has the key to Workshop Door Four.</p>
+                 <p class="small">Every bit of mischief leaves a small trace: a letter, a number, a reindeer. Watch for patterns.</p>
+                 <p class="small">The Elves win by out-scoring the Naughty Lister, or by naming them in the final vote.</p>`)
               : `<div class="big muted">Tap to reveal</div><p class="small">Tap again to hide</p>`}
           </div>
           ${isHost(g) ? `<button class="primary" onclick="doAction('beginTasks')">Everyone has looked. Begin the tasks</button>` : `<p class="center muted">Waiting for the host...</p>`}
+          ${briefingHtml}
         </div>`;
     }
 
@@ -561,8 +570,8 @@
           <div class="clockcol">${clock}${pauseBtn(g)}</div>
         </div>
         <div class="pots">
-          <div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div>
-          <div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div>
+          <div class="pot team"><div class="lbl">Elf pot</div><div class="val">${g.pots.team}</div></div>
+          <div class="pot mole"><div class="lbl">Naughty pot</div><div class="val">${g.pots.mole}</div></div>
         </div>
         <div class="potbar"><div style="width:${g.pots.team + g.pots.mole ? pct : 50}%"></div></div>
         <div class="seated">${playersHtml(g)}</div>
@@ -630,7 +639,7 @@
       return `<div class="panel shared">
           <h2>Up next: ${esc(t.title)}</h2>
           <p style="font-size:1.05em">${esc(t.brief)}</p>
-          <p class="small" style="margin-top:8px">Clock: ${fmt(t.duration)}, a point a second. Every second you use goes to the Mole, every second left goes to the Team. Fail it and the Mole takes all ${t.duration}.</p>
+          <p class="small" style="margin-top:8px">Clock: ${fmt(t.duration)}, a point a second. Every second you use goes to the Naughty Lister, every second left goes to the Elves. Fail it and the Naughty Lister takes all ${t.duration}.</p>
         </div>
         ${isHost(g) ? `<button class="primary" onclick="doAction('beginTask')">Begin. Start the clock</button>` : `<p class="center muted">The host starts the clock.</p>`}`;
     }
@@ -991,7 +1000,7 @@
         priv = `<div class="panel private"><h3>Your turn · ${kind === 'draw' ? 'draw this' : 'describe this drawing'} · <span data-step-end="${pub.stepDeadline}" data-auto="1">--</span></h3>
           <div class="tele-input">${yt.input.kind === 'draw' ? `<img src="${yt.input.content}" alt="previous drawing">` : `<div class="txt">${esc(yt.input.content)}</div>`}</div>
           ${kind === 'text' ? `<textarea id="tele-text" placeholder="What is happening in this picture?" maxlength="140" style="margin-top:10px"></textarea>
-            ${yt.decoys ? `<p class="small" style="margin-top:8px">Mole only: ready-made wrong descriptions. Tap one to use it, or write your own. Decoys leave a trace.</p><div class="opts">${yt.decoys.map(d => `<button class="chip small" onclick="document.getElementById('tele-text').value=${JSON.stringify(d).replace(/"/g, '&quot;')}">${esc(d)}</button>`).join('')}</div>` : ''}
+            ${yt.decoys ? `<p class="small" style="margin-top:8px">Naughty Lister only: ready-made wrong descriptions. Tap one to use it, or write your own. Decoys leave a trace.</p><div class="opts">${yt.decoys.map(d => `<button class="chip small" onclick="document.getElementById('tele-text').value=${JSON.stringify(d).replace(/"/g, '&quot;')}">${esc(d)}</button>`).join('')}</div>` : ''}
             <button class="primary wide" style="margin-top:8px" onclick="teleSubmitText()">Send it down the line</button>` : `<p class="small" style="margin-top:8px">Draw below. It sends automatically when the clock hits zero.</p>`}
         </div>`;
       } else if (yt) {
@@ -1100,7 +1109,7 @@
       const t = g.task, r = t.result, s = r.solution;
       let detail = '';
       if (t.type === 'carol') detail = `<p>The carol was <b class="gold" style="font-size:1.3em">${esc(s.title)}</b>.</p>
-        <p style="margin-top:6px">${s.tampered ? `The Mole tampered with <b style="color:var(--mole)">${s.tampered}</b> note${s.tampered > 1 ? 's' : ''}.` : 'The Mole left the notes alone this round.'}</p>
+        <p style="margin-top:6px">${s.tampered ? `The Naughty Lister tampered with <b style="color:var(--mole)">${s.tampered}</b> note${s.tampered > 1 ? 's' : ''}.` : 'The Naughty Lister left the notes alone this round.'}</p>
         ${boardReviewHtml(s)}
         ${(TV || CONSOLE) && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
@@ -1110,7 +1119,7 @@
       return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">
           <div class="big">${r.solved ? 'SOLVED' : 'FAILED'}</div>
           <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}${t.penalty ? ` (incl. ${t.penalty} s of penalties)` : ''}` : 'the clock ran out'}</div>
-          <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Mole +${r.molePts}</span></div>
+          <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Naughty Lister +${r.molePts}</span></div>
         </div>
         <div class="panel shared">${detail}</div>
         ${isHost(g) ? `<button class="primary" onclick="doAction('nextTask')">${g.taskIdx + 1 < g.taskCount ? 'Next task' : 'Time to vote'}</button><div class="center" style="margin-top:8px">${restartBtn()}</div>` : ''}`;
@@ -1122,13 +1131,13 @@
       const list = playersHtml(g, p => voted.has(p.id) ? 'voted' : '');
       let mine = '';
       if (isPlayer(g)) {
-        mine = `<div class="panel private"><h3>Who is the Mole?</h3>
+        mine = `<div class="panel private"><h3>Who is the Naughty Lister?</h3>
           <div class="options">${g.players.filter(p => p.id !== g.you.id).map(p => `<button class="${g.you.vote === p.id ? 'selected' : ''}" onclick="doAction('vote',{targetId:'${p.id}'})">${esc(p.name)}</button>`).join('')}</div>
           <p class="small" style="margin-top:8px">${g.you.vote ? 'Vote cast. You can change it until the vote closes.' : 'Tap a name. You can change it until the vote closes.'}</p></div>`;
       }
       app.innerHTML = `<div class="stack">
-        <div class="panel"><div class="hdr"><div><div class="task-num">Final vote</div><div class="task-name">Name the Mole</div></div></div>
-          <div class="pots"><div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div></div>
+        <div class="panel"><div class="hdr"><div><div class="task-num">Final vote</div><div class="task-name">Name the Naughty Lister</div></div></div>
+          <div class="pots"><div class="pot team"><div class="lbl">Elf pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Naughty pot</div><div class="val">${g.pots.mole}</div></div></div>
         </div>
         <div class="panel shared"><h3>Shared screen</h3>
           <p><b>${voted.size} of ${g.players.length}</b> have voted. The most votes on one name decides the game. A tie at the top, and the bigger pot wins.</p>
@@ -1147,20 +1156,21 @@
       const teamWon = o.winner === 'team';
       app.innerHTML = `<div class="stack">
         <div class="result-banner ${teamWon ? 'win' : 'lose'}">
-          <div class="big">${teamWon ? 'THE TEAM WINS' : 'THE MOLE WINS'}</div>
+          <div class="big">${esc(o.story ? o.story.headline : (teamWon ? 'THE ELVES WIN' : 'THE NAUGHTY LISTER WINS'))}</div>
           <div>${esc(o.reason)}</div>
-          <div style="margin-top:12px;font-size:1.1em">The Mole was <b class="gold" style="font-size:1.4em">${esc(moleP ? moleP.name : '?')}</b></div>
+          <div class="sub">The Naughty Lister was <b class="gold" style="font-size:1.4em">${esc(moleP ? moleP.name : '?')}</b></div>
         </div>
+        ${o.story ? `<div class="panel story ${teamWon ? 'shared' : 'private'}"><h3>${teamWon ? 'What happened next' : 'What it cost'}</h3>${o.story.paras.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
         <div class="panel">
-          <div class="pots"><div class="pot team"><div class="lbl">Team pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Mole pot</div><div class="val">${g.pots.mole}</div></div></div>
+          <div class="pots"><div class="pot team"><div class="lbl">Elf pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Naughty pot</div><div class="val">${g.pots.mole}</div></div></div>
         </div>
         <div class="panel"><h3>The vote</h3>${tally.length ? tally.map(x => `<div class="row"><span class="grow">${esc(x.name)}</span><b>${x.n}</b></div>`).join('') : '<p class="muted">No votes were cast.</p>'}</div>
-        ${o.tells && o.tells.length ? `<div class="panel shared"><h3>The tells · how ${esc(moleP ? moleP.name : 'the Mole')} gave it away</h3>
+        ${o.tells && o.tells.length ? `<div class="panel shared"><h3>The tells · how ${esc(moleP ? moleP.name : 'the Naughty Lister')} gave it away</h3>
           <p class="small" style="margin-bottom:10px">${esc(moleP ? moleP.name : '')} was seat <b>#${moleP ? moleP.seat : '?'}</b>. Every sabotage left a trace. Here is what there was to find.</p>
           <div class="stack" style="gap:10px">${o.tells.map(tl => `<div class="note-card"><div class="row"><b>${esc(tl.title)}</b><span class="grow"></span><span class="small">${tl.strength ? '🔎'.repeat(Math.min(3, tl.strength)) : 'clean'}</span></div>
             <p style="margin-top:6px;font-size:14px">${esc(tl.what)}</p><p class="small" style="margin-top:4px">${esc(tl.how)}</p></div>`).join('')}</div></div>` : ''}
         <div class="panel"><h3>Task recap</h3>
-          <table class="recap"><tr><th>Task</th><th>Result</th><th>Time</th><th style="color:var(--team)">Team</th><th style="color:var(--mole)">Mole</th></tr>
+          <table class="recap"><tr><th>Task</th><th>Result</th><th>Time</th><th style="color:var(--team)">Elves</th><th style="color:var(--mole)">Naughty</th></tr>
           ${g.history.map(h => `<tr><td>${esc(h.title)}</td><td>${h.solved ? 'Solved' : 'Failed'}</td><td>${fmt(h.seconds)}</td><td>+${h.teamPts}</td><td>+${h.molePts}</td></tr>`).join('')}</table>
         </div>
         ${TV ? '' : `<button class="primary" onclick="exitGame()">Play again</button>`}

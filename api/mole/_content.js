@@ -91,7 +91,7 @@ export const CAROLS = [
   }
 ];
 
-// Special "note" value the Mole can submit instead of a pitch.
+// Special "note" value the Naughty Lister can submit instead of a pitch.
 export const FART = 0;
 
 export const REINDEER = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen', 'Rudolph'];
@@ -173,9 +173,9 @@ export const SUSPECT_ATTRS = [
   ]}
 ];
 
-// Adjectives by first letter, for the Mole's decoy descriptions in Telephone.
-// The decoys the Mole is offered all start with a word beginning with the
-// Mole's own initial: one of the game's tells.
+// Adjectives by first letter, for the Naughty Lister's decoy descriptions in Telephone.
+// The decoys the Naughty Lister is offered all start with a word beginning with the
+// Naughty Lister's own initial: one of the game's tells.
 export const ADJECTIVES = {
   A: ['angry', 'awkward', 'ancient'], B: ['bouncy', 'bald', 'bearded'], C: ['cranky', 'clumsy', 'chubby'],
   D: ['dizzy', 'dancing', 'drowsy'], E: ['enormous', 'eager', 'elderly'], F: ['fuzzy', 'frozen', 'fancy'],

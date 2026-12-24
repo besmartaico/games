@@ -22,6 +22,7 @@ const MIME = {
 
 const moleFn = (await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '[op].js')).href)).default;
 const lib = await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '_lib.js')).href);
+const bots = await import(pathToFileURL(path.join(ROOT, 'api', 'mole', '_bots.js')).href);
 
 // Dev-only shortcut: GET /dev/solve?code=XXXX puts the current carol board in its true order,
 // so a local tester can get past the carol without the clues. Never served on Vercel.
@@ -41,6 +42,19 @@ async function devSolve(code) {
   }
   if (t.type === 'suspect') return { ok: true, culprit: t.secret.culprit + 1, tell: t.secret.tellIdx + 1 };
   return { ok: false };
+}
+
+// Dev-only: GET /dev/accuse?code=XXXX skips straight to the final vote with made-up pots,
+// so the endings can be looked at without playing four rounds.
+async function devAccuse(code) {
+  const game = await lib.getGame(code);
+  if (!game || game.status !== 'playing') return { ok: false };
+  game.task = null; game.taskIdx = game.taskPlan.length;
+  game.pots = { team: 1234, mole: 987 };
+  game.state = { phase: 'accuse' }; game.votes = {};
+  bots.planBotVotes(game);
+  await lib.saveGame(game);
+  return { ok: true, mole: game.players.find(p => p.id === game.mole).name };
 }
 
 function makeRes(res) {
@@ -72,6 +86,10 @@ function readBody(req) {
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const m = url.pathname.match(/^\/api\/mole\/([a-z]+)$/) || (url.pathname === '/api/keepalive' ? [null, 'keepalive'] : null);
+  if (url.pathname === '/dev/accuse') {
+    const r = await devAccuse((url.searchParams.get('code') || '').toUpperCase());
+    res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(r));
+  }
   if (url.pathname === '/dev/solve') {
     const r = await devSolve((url.searchParams.get('code') || '').toUpperCase());
     res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(r));

@@ -77,6 +77,10 @@ function leakCheck(label) {
   check(!/"token"/.test(s1 + s2), label + ': no tokens in any view');
 }
 leakCheck('role');
+{
+  const rv = lib.redactState(game, null);
+  check(rv.briefing && rv.briefing.paras.length === 5 && /Workshop Door Four/.test(rv.briefing.paras[0]), 'briefing is sent in the role phase');
+}
 
 lib.beginTasks(game);
 check(game.task && game.task.type === 'carol' && game.task.status === 'brief', 'first task is carol, in brief');
@@ -486,6 +490,16 @@ check(game.state.phase === 'accuse', 'after the last task comes the accusation')
 expectThrow(() => lib.castVote(game, innocent, innocent), 'cannot vote for yourself');
 for (const p of game.players) lib.castVote(game, p.id, p.id === mole ? innocent : mole);
 check(game.state.phase === 'gameOver' && game.outcome.winner === 'team' && game.outcome.accused === mole, 'four of five name the mole: team wins');
+{
+  const st = game.outcome.story, moleName = game.players.find(p => p.id === mole).name;
+  check(st && st.headline === 'THE ELVES SAVE CHRISTMAS' && st.paras.length === 4, 'story: elves ending written at game over');
+  check(st.paras.every(x => typeof x === 'string' && x.length > 40) && st.paras.join(' ').includes(moleName), 'story: names the Naughty Lister');
+  const { TOWNS } = await import('../api/mole/_story.js');
+  check(TOWNS.some(t => st.paras[3].includes(t.name.split(',')[0])), 'story: the ending names a real town');
+  check(/appealed \d+ times/.test(st.paras[1]) && /on The List every year since/.test(st.paras[1]), 'story: backstory with the appeal count');
+  const overView = JSON.stringify(lib.redactState(game, innocent));
+  check(overView.includes('THE ELVES SAVE CHRISTMAS') && !overView.includes('"offence"'), 'story: ending is in the finished view, picks are not');
+}
 const finalTv = lib.redactState(game, null);
 check(finalTv.mole === mole && finalTv.outcome && finalTv.votes, 'game over reveals the mole, votes and outcome');
 check(finalTv.outcome.tells.length === 4 && finalTv.outcome.tells.every(t => t.what && t.how), 'finale carries a walkthrough line for each round');
@@ -503,6 +517,7 @@ check(finalTv.players.every(p => p.seat >= 1 && p.seat <= 5), 'seats 1-5 in view
   for (const p of others) lib.castVote(g3, p.id, inn.id); // 3 of 4 accuse an innocent
   lib.closeVote(g3); // the innocent never votes; host closes it
   check(g3.outcome.winner === 'mole' && /innocent/.test(g3.outcome.reason), 'most votes on an innocent: mole wins');
+  check(g3.outcome.story.headline === 'THE NAUGHTY LISTER GOT AWAY' && /marched .* to Santa's office/.test(g3.outcome.story.paras[0]), 'story: wrong accusation ending names who was marched in');
 
   const g4 = lib.newGame({ id: 'h4', token: 't', name: 'H', joined: 0 });
   lib.addPlayer(g4, 'A'); lib.addPlayer(g4, 'B'); lib.addPlayer(g4, 'C');
