@@ -3,7 +3,7 @@
 // who the Naughty Lister is, which pieces belong to whom, and the answers.
 
 import { createClient } from '@supabase/supabase-js';
-import { pickStory, ending as storyEnding, BRIEFING } from './_story.js';
+import { pickStory, ending as storyEnding, BRIEFING, CHAPTERS, VOTE_CHAPTER } from './_story.js';
 import crypto from 'crypto';
 import {
   TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, FART, REINDEER,
@@ -1381,7 +1381,7 @@ export function redactState(game, viewerId) {
   let task = null;
   if (t) {
     task = {
-      type: t.type, title: t.title, brief: t.brief, status: t.status,
+      type: t.type, title: t.title, brief: t.brief, status: t.status, chapter: CHAPTERS[t.type] || null,
       duration: t.duration, startedAt: t.startedAt, pausedAt: t.pausedAt || null, penalty: t.penalty || 0,
       lastWrong: t.lastWrong || null,
       board: t.board, pub: t.pub, result: t.status === 'result' ? t.result : null
@@ -1414,6 +1414,7 @@ export function redactState(game, viewerId) {
     players: game.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, seat: p.seat || null })),
     tvLive: !!(game.tvSeen && Date.now() - game.tvSeen < 15000),
     briefing: game.state.phase === 'role' ? BRIEFING : undefined,
+    chapter: game.state.phase === 'accuse' ? VOTE_CHAPTER : undefined,
     pots: game.pots,
     taskIdx: game.taskIdx,
     taskCount: game.taskPlan.length,

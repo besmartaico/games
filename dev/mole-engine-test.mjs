@@ -80,6 +80,8 @@ leakCheck('role');
 {
   const rv = lib.redactState(game, null);
   check(rv.briefing && rv.briefing.paras.length === 5 && /Workshop Door Four/.test(rv.briefing.paras[0]), 'briefing is sent in the role phase');
+  const { CHAPTERS } = await import('../api/mole/_story.js');
+  check(['carol', 'reindeer', 'suspect', 'telephone'].every(k => CHAPTERS[k] && CHAPTERS[k].paras.length >= 2 && CHAPTERS[k].solved && CHAPTERS[k].failed), 'every task has a chapter with both aftermaths');
 }
 
 lib.beginTasks(game);

@@ -131,3 +131,52 @@ export function ending(st, name, winner, accusedName, byVote) {
     ]
   };
 }
+
+// A chapter before each job, a line after it that depends on how it went, and the scene
+// before the vote. The task's own brief (the practical "how to") is shown beneath the chapter.
+export const CHAPTERS = {
+  carol: {
+    time: '4:02 a.m.', title: 'The workshop has gone quiet',
+    paras: [
+      'The workshop runs on carols. Nobody knows why; it was built that way. The conveyor belts move when the choir sings and stop when it stops, and the choir has stopped, because overnight somebody fed every page of sheet music through the shredder in Accounts.',
+      'All that is left is a heap of single notes swept up off the floor, and a clue stuck to each one in the choirmaster\'s handwriting, written in a hurry and not in order. Put the carol back together, name it, and the belts start. Until then the toys are being wrapped by hand, by Sprinkle, who has started to hum in a way that worries people.'
+    ],
+    solved: 'The choir takes one breath and the belts lurch into motion. Sprinkle puts down the scissors and weeps openly. Somewhere behind the boilers, somebody who was enjoying the quiet is not pleased.',
+    failed: 'The choir hums vaguely and the belts stay still. The toys will be wrapped by hand tonight, by Sprinkle, who has gone very calm. Somewhere behind the boilers, somebody is pleased.'
+  },
+  reindeer: {
+    time: '5:30 a.m.', title: 'The stable door was open',
+    paras: [
+      'The harnesses have been tangled into one knot the size of a sofa, which is bad, but the knot is not the problem. The problem is that the stable door was left open and nine reindeer have wandered out into the snow and are standing around in whatever order they feel like.',
+      'The sleigh only flies when they are harnessed in the right order. Blitzen in particular will only fly from the correct position; Blitzen has a contract. Each of you remembers a thing or two about where everyone stands from last year\'s photo. Between you, it is enough. Get the lineup right or the sleigh spends the night going in circles over Greenland.'
+    ],
+    solved: 'Nine reindeer, nine harnesses, one correct order. Blitzen checks the contract, finds nothing to object to, and allows himself to be buckled in. The sleigh team starts to breathe again.',
+    failed: 'The reindeer are harnessed, but something is off. Blitzen keeps looking over his shoulder at Donner with an expression nobody likes. The sleigh will fly, but it is going to drift, and everyone knows whose fault that is. Nobody says it.'
+  },
+  suspect: {
+    time: '7:15 a.m.', title: 'The big one is gone',
+    paras: [
+      'There is one present that matters more than the rest: the big one, with Santa\'s own tag on it, kept on a shelf by itself. It is gone. The Elf who guards the shelf says the thief took it and then walked straight into the morning cocoa line, as if nothing had happened.',
+      'There are ten Elves in that line and not one of them will say which it was, because Elves are loyal and the cocoa is very good. What you do have is witness statements: who the thief did not look like, who they matched, who they stood beside. Cross the line off until one is left, and accuse.'
+    ],
+    solved: 'The thief in the cocoa line hands the big present back without a word and goes to stand in the corner. The other nine get their cocoa. The matter is not mentioned again, which is the Elf way.',
+    failed: 'You pointed at the wrong Elf in the cocoa line, and then at another one, and now the whole line is upset and the big present is still missing. It will turn up. Probably. Santa has been told, and has said "hm."'
+  },
+  telephone: {
+    time: '9:40 a.m.', title: 'The phone lines are cut',
+    paras: [
+      'Santa\'s orders for the night go out by the oldest system in the workshop: passed from Elf to Elf down the long corridor, because the telephone lines were cut in the night with what the engineers describe as "scissors, probably craft scissors."',
+      'So the orders go down the corridor the old way. Each of you gets one go at passing the scene along, by drawing it or by describing a drawing. If the sleigh team at the far end can tell what it was, the night is set. If not, Santa says it again, slower, to the next Elf in line, and the clock keeps running.'
+    ],
+    solved: 'The scene arrives at the far end of the corridor recognisable, which in this workshop counts as a small miracle. The sleigh team has its orders. The engineers would like it noted that they found the craft scissors.',
+    failed: 'By the time the message reached the end of the corridor it had become something else entirely. The sleigh team shrugged and agreed to do what they did last year. The engineers found the craft scissors, which helps nobody now.'
+  }
+};
+
+export const VOTE_CHAPTER = {
+  time: '11:30 a.m.', title: 'Santa wants a name',
+  paras: [
+    'The work is done, or as done as it is going to get. The sleigh is on the roof. Santa is standing in the doorway of his office with the Big Book of Names under one arm, and he is not angry, which is worse.',
+    'One of you has been in every job tonight, slowing it down, nudging a clue, humming the wrong note, drawing the wrong thing with great confidence. Every bit of mischief left a trace. Think about the letters, the numbers, the reindeer. Then say a name, and we march them in.'
+  ]
+};

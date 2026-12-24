@@ -634,9 +634,13 @@
       return `<div class="panel"><h3>Table talk</h3><div class="chat" id="chat">${g.chat.map(c => `<div class="line"><b>${esc(c.name)}:</b> ${esc(c.text)}</div>`).join('')}</div></div>`;
     }
 
+    function chapterHtml(ch) {
+      if (!ch) return '';
+      return `<div class="panel story"><h3>${esc(ch.time)} · ${esc(ch.title)}</h3>${ch.paras.map(x => `<p>${esc(x)}</p>`).join('')}</div>`;
+    }
     function briefHtml(g) {
       const t = g.task;
-      return `<div class="panel shared">
+      return `${chapterHtml(t.chapter)}<div class="panel shared">
           <h2>Up next: ${esc(t.title)}</h2>
           <p style="font-size:1.05em">${esc(t.brief)}</p>
           <p class="small" style="margin-top:8px">Clock: ${fmt(t.duration)}, a point a second. Every second you use goes to the Naughty Lister, every second left goes to the Elves. Fail it and the Naughty Lister takes all ${t.duration}.</p>
@@ -1119,8 +1123,9 @@
       return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">
           <div class="big">${r.solved ? 'SOLVED' : 'FAILED'}</div>
           <div>${r.solved ? `in ${fmt(r.seconds)} of ${fmt(t.duration)}${t.penalty ? ` (incl. ${t.penalty} s of penalties)` : ''}` : 'the clock ran out'}</div>
-          <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Team +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Naughty Lister +${r.molePts}</span></div>
+          <div style="margin-top:8px;font-size:1.2em"><span style="color:var(--team)">Elves +${r.teamPts}</span> &nbsp;·&nbsp; <span style="color:var(--mole)">Naughty Lister +${r.molePts}</span></div>
         </div>
+        ${t.chapter ? `<div class="panel story"><p>${esc(r.solved ? t.chapter.solved : t.chapter.failed)}</p></div>` : ''}
         <div class="panel shared">${detail}</div>
         ${isHost(g) ? `<button class="primary" onclick="doAction('nextTask')">${g.taskIdx + 1 < g.taskCount ? 'Next task' : 'Time to vote'}</button><div class="center" style="margin-top:8px">${restartBtn()}</div>` : ''}`;
     }
@@ -1139,6 +1144,7 @@
         <div class="panel"><div class="hdr"><div><div class="task-num">Final vote</div><div class="task-name">Name the Naughty Lister</div></div></div>
           <div class="pots"><div class="pot team"><div class="lbl">Elf pot</div><div class="val">${g.pots.team}</div></div><div class="pot mole"><div class="lbl">Naughty pot</div><div class="val">${g.pots.mole}</div></div></div>
         </div>
+        ${chapterHtml(g.chapter)}
         <div class="panel shared"><h3>Shared screen</h3>
           <p><b>${voted.size} of ${g.players.length}</b> have voted. The most votes on one name decides the game. A tie at the top, and the bigger pot wins.</p>
           <div style="margin-top:8px">${list}</div>
