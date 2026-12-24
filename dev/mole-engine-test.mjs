@@ -17,7 +17,7 @@ function expectThrow(fn, msg) {
   catch (e) { console.log('  ok   ' + msg + ' -> "' + e.message + '"'); }
 }
 // Field names that must never appear in a redacted view before the result.
-const SECRET_WORDS = /"secret"|"aliases"|"culprit"|"prompt"|"chain"|"perPlayer"|"mole":"p_|"notes":\[\[/;
+const SECRET_WORDS = /"secret"|"aliases"|"culprit"|"prompt"|"chain"|"perPlayer"|"offence"|"mole":"p_|"notes":\[\[/;
 
 // ---------- Reindeer generator ----------
 console.log('Reindeer puzzle generator');

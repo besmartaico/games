@@ -9,34 +9,34 @@ phones poll every 1.5 seconds.
 
 The family works together through a run of Christmas tasks. Every task is
 built so that each player holds a piece of the solution on their own phone,
-and the pieces only make sense together. One player is secretly the Mole.
-The Mole sees the same pieces as everyone else, plus a menu of wrong ones,
+and the pieces only make sense together. One player is secretly the Naughty Lister.
+The Naughty Lister sees the same pieces as everyone else, plus a menu of wrong ones,
 and chooses what to show or say. Nobody can see what anyone else's phone says.
 
 ## Scoring
 
 - Every task has a time limit and is worth **a point a second**: a six-minute task is worth 360.
-- Every second the group uses goes to the **Mole pot**; every second left when they solve it goes to the **Team pot**. Fail, and the Mole takes the whole clock.
+- Every second the group uses goes to the **Naughty pot**; every second left when they solve it goes to the **Elf pot**. Fail, and the Naughty Lister takes the whole clock.
 - Every task has unlimited guesses, but each wrong answer costs 30 seconds of clock. The clock is the only limit: enough wrong answers run it out.
-- Solve it fast and most of the points go to the **Team pot**. Solve it slowly
-  and most of it goes to the **Mole pot**. The split is linear: finishing at
+- Solve it fast and most of the points go to the **Elf pot**. Solve it slowly
+  and most of it goes to the **Naughty pot**. The split is linear: finishing at
   exactly half time is 50/50, so under half time the team is winning that task.
 - Fail the task (the clock runs out) and the whole clock goes
-  to the Mole.
+  to the Naughty Lister.
 - Both pots are on the shared screen all game; the clock also floats at the top of every phone once the header scrolls away.
 - The host can pause the clock (rehearsals, bathroom breaks): bots, deadlines and the clock all stand still, and no answer or play is accepted until it resumes.
 
 ## The accusation
 
-After the last task everyone votes for who they think the Mole is.
+After the last task everyone votes for who they think the Naughty Lister is.
 
-- The name with the most votes is accused. If it is the Mole: **Team wins**,
+- The name with the most votes is accused. If it is the Naughty Lister: **Team wins**,
   whatever the pots say.
-- If it is an innocent: **Mole wins**, whatever the pots say.
+- If it is an innocent: **Naughty Lister wins**, whatever the pots say.
 - A tie at the top accuses nobody: the bigger pot wins. A tie there goes to
-  the Mole.
+  the Naughty Lister.
 
-The Mole votes too and can push the room toward a wrong accusation.
+The Naughty Lister votes too and can push the room toward a wrong accusation.
 
 ## Flow
 
@@ -47,15 +47,15 @@ The Mole votes too and can push the room toward a wrong accusation.
    Telephone. Each task: a brief on the shared screen, host taps Begin, the clock
    starts, the group works, the host submits the team's answer, a result screen
    shows the solution and the points.
-4. Accusation vote, then the reveal: who the Mole was, the vote, the pots, and
+4. Accusation vote, then the reveal: who the Naughty Lister was, the vote, the pots, and
    a task-by-task recap.
 
 ## Tasks
 
 ### 1. Name That Carol (10 minutes)
-Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length, as a bar. Detectives submit. The Mole chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
+Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length, as a bar. Elves submit. The Naughty Lister chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
 
-When the last note is in, the shared screen shows the empty slot strip (every slot the same width; slot lengths are never shown) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Mole alone sees a menu per clue: the full line plus two padded ones that are true but say less ("Tile K comes right after tile B" → "Tile K comes somewhere after tile B" or "Tile K is within 2 slots of tile B"; an anchor becomes "somewhere in the first half" or "somewhere before tile R"), and taps the line they read. Nothing the Mole can read is false, so clues never contradict each other; a padded clue just leaves the board under-determined, which costs the table time and board checks.
+When the last note is in, the shared screen shows the empty slot strip (every slot the same width; slot lengths are never shown) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Naughty Lister alone sees a menu per clue: the full line plus two padded ones that are true but say less ("Tile K comes right after tile B" → "Tile K comes somewhere after tile B" or "Tile K is within 2 slots of tile B"; an anchor becomes "somewhere in the first half" or "somewhere before tile R"), and taps the line they read. Nothing the Naughty Lister can read is false, so clues never contradict each other; a padded clue just leaves the board under-determined, which costs the table time and board checks.
 
 The host drags tiles freely around the workbench to sort them and into the slots to build the melody (every screen mirrors the host's board), and can play what is on the board as often as they like (the TV plays the sound, the host's phone only when no TV is watching). The host can lock a placed tile (green padlock) so it cannot be dragged or bumped, and unlock it again; locks are shared to every screen. The carol cannot be named until every tile sits in its true slot (the server checks the board the host's phone sends with the name; a wrong board is refused with a count of how many notes stand in the right slot, shown on every screen, and without penalty). Then naming the carol solves the task; wrong names cost 30 seconds each. The result says how many notes were tampered with, never which, and shows the final board against the true order: green where a tile stood right, red with the right tile named where it did not.
 
@@ -69,13 +69,13 @@ screen then shows how many reindeer stood in the right spot (never which). The
 puzzle is generated fresh each game and checked to have exactly one solution
 with every full fact on the table.
 
-The Mole cannot read a false fact (one wrong fact would wreck the puzzle).
-Where a fact has a softer form, the Mole's phone offers two lines, both true:
+The Naughty Lister cannot read a false fact (one wrong fact would wreck the puzzle).
+Where a fact has a softer form, the Naughty Lister's phone offers two lines, both true:
 the full fact, or a padded one that says less ("Comet is directly in front of
 Vixen" → "Vixen is somewhere behind Comet"; "Dasher is in position 2" →
 "Dasher is in one of the first four spots"). Padding drains information from
 the puzzle without breaking it, so the table ends up with several candidate
-lineups and has to spend checks. The Mole taps the line they read. They can
+lineups and has to spend checks. The Naughty Lister taps the line they read. They can
 also simply read slowly, or not at all.
 
 Every fact, dealt or padded, is phrased from the same pool of two or three
@@ -97,10 +97,10 @@ them together leave exactly one. The host can cross faces off on the shared
 screen as the table eliminates them, then accuses one. A wrong accusation
 costs 30 seconds.
 
-Mole menu: for each statement the Mole may read a padded line instead, a true
+Naughty Lister menu: for each statement the Naughty Lister may read a padded line instead, a true
 statement that rules out strictly fewer faces (a subset of what the full line
 rules out, so it can never contradict another witness). The deal guarantees
-the Mole at least one statement with a padded form.
+the Naughty Lister at least one statement with a padded form.
 
 ### 4. Telephone (12 minutes)
 A secret Christmas scene ("Santa stuck in a chimney") is passed down a chain
@@ -114,30 +114,36 @@ scene starts with the next seat in line. The round goes on until a guess lands
 or the clock runs out. Only the latest missed chain keeps its drawings on the
 shared screen; older ones keep their words.
 
-The Mole has no special menu here beyond the ready-made decoy descriptions
+The Naughty Lister has no special menu here beyond the ready-made decoy descriptions
 below. They can draw or write whatever they like, but every missed chain is
 shown with names, so a crude sabotage is remembered.
 
 ## The tells
-Like the TV show, every sabotage leaves a small trace that points at the Mole. Nothing points at a Mole who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
+Like the TV show, every sabotage leaves a small trace that points at the Naughty Lister. Nothing points at a Naughty Lister who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
 
-- **Carol:** sabotaged tiles are labelled with the letters of the Mole's first name, in order. Honest tiles never use those letters. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
-- **Reindeer:** the Mole can pad only facts about the reindeer that stands in the Mole's seat number, and the padded line still names it. Solve the lineup, note which reindeer every padded fact was about, and read its position off the harness. Read every fact in full and there is no trace.
-- **Suspect:** the Mole's padded lines lean on the suspect whose line number matches the Mole's seat number ("has the same scarf as suspect #3"), and that suspect is never the thief. Read every statement in full and there is no trace.
-- **Telephone:** when the Mole describes, they are offered three ready-made decoys, each beginning with a word that starts with the Mole's initial. Drawing leaves no trace.
+- **Carol:** sabotaged tiles are labelled with the letters of the Naughty Lister's first name, in order. Honest tiles never use those letters. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
+- **Reindeer:** the Naughty Lister can pad only facts about the reindeer that stands in the Naughty Lister's seat number, and the padded line still names it. Solve the lineup, note which reindeer every padded fact was about, and read its position off the harness. Read every fact in full and there is no trace.
+- **Suspect:** the Naughty Lister's padded lines lean on the suspect whose line number matches the Naughty Lister's seat number ("has the same scarf as suspect #3"), and that suspect is never the thief. Read every statement in full and there is no trace.
+- **Telephone:** when the Naughty Lister describes, they are offered three ready-made decoys, each beginning with a word that starts with the Naughty Lister's initial. Drawing leaves no trace.
 
-The game-over screen walks through every round: what the Mole did and what there was to notice.
+The game-over screen walks through every round: what the Naughty Lister did and what there was to notice.
 
-## Design rules that keep the Mole alive
+## Design rules that keep the Naughty Lister alive
 
 - Nothing on any shared or result screen says who held which piece.
 - Honest players will sometimes be wrong too (misheard notes, bad drawing),
   so wrong information is never proof.
 - The time-based split means stalling is a sabotage tool with no digital trace.
-- Only the end-of-game reveal names the Mole.
+- Only the end-of-game reveal names the Naughty Lister.
 
 ## Env and content
 
 No new environment variables. Content (carols, prompts, reindeer names,
 suspect features) lives in `api/mole/_content.js` for now; a Google Sheet
 source can be added later the same way Feud and Memory Match do it.
+
+> Names: the traitor is the **Naughty Lister** and the others are **Elves**. In the code the role is still `mole` and the honest side is `team`/`detective`; only the words shown to players changed.
+
+## The story
+
+The toys were stolen from Workshop Door Four by someone with a key, and only Elves have keys. The briefing is shown on every screen in the role phase (`BRIEFING` in `_story.js`). At game start the engine picks, per room, a real Scandinavian town, an offence, an appeals official, a reason, a punishment and where the toys turn up (`pickStory`). When the vote closes, `ending()` writes the finale from those picks and the Naughty Lister's real name: the Elves save Christmas (and the town is fine), or the Naughty Lister gets away and the town's Christmas is ruined in a town-specific way. Both endings include the backstory of how that player got on The List. The ending lives in `outcome.story`, so it is only ever sent once the game is over.
