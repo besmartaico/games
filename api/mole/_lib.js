@@ -1366,7 +1366,8 @@ function resolveVote(game) {
   }
   const moleName = playerById(game, game.mole).name;
   const accusedName = accused && accused !== game.mole ? playerById(game, accused).name : null;
-  const story = storyEnding(game.story || pickStory(Math.random), moleName, winner, accusedName, !!accused);
+  const sus = (game.history || []).find(h => h.type === 'suspect');
+  const story = storyEnding(game.story || pickStory(Math.random), moleName, winner, accusedName, !!accused, { accompliceCaught: sus ? !!sus.solved : null });
   game.outcome = { winner, reason, accused, tally, tells: tellLines(game), story };
   game.state = { phase: 'gameOver' };
   game.status = 'finished';

@@ -1117,7 +1117,7 @@
         ${boardReviewHtml(s)}
         ${(TV || CONSOLE) && !ui.soundOn ? '' : `<button style="margin-top:8px" onclick='playSolution(${JSON.stringify(s.melody)},${JSON.stringify(s.beats)})'>▶ Play the real melody</button><button style="margin-top:8px;margin-left:6px" onclick='playSolution(${JSON.stringify(s.submitted)},${JSON.stringify(s.submittedBeats)})'>▶ Play what was on the board</button>`}`;
       else if (t.type === 'reindeer') detail = `<p>The real lineup, front to back:</p><div class="sleigh" style="margin-top:8px">${s.order.map((n, i) => `<div class="slot9 filled"><span class="n">${i + 1}</span><span class="nm">${esc(n)}</span></div>`).join('')}</div>`;
-      else if (t.type === 'suspect') detail = `<p>The culprit was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
+      else if (t.type === 'suspect') detail = `<p>The accomplice was suspect <b class="gold">#${s.culprit + 1}</b>.</p><div class="sketch" style="margin-top:8px">${faceSvg(t.pub.lineup[s.culprit])}</div>`;
       else if (t.type === 'telephone') detail = `<p>The original scene: <b class="gold" style="font-size:1.2em">${esc(s.prompt)}</b></p><p class="small" style="margin:6px 0 10px">Chain ${s.round || ''}, in order.</p>
         <div class="chain">${s.chain.map((st, i) => `<div class="step"><div class="k">${i + 1} · ${esc(st.name || st.kind)}</div>${st.content == null ? '<span class="muted">(skipped)</span>' : st.kind === 'draw' ? `<img src="${st.content}">` : esc(st.content)}</div>`).join('')}</div>`;
       return `<div class="result-banner ${r.solved ? 'win' : 'lose'}">

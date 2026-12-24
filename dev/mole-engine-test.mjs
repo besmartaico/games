@@ -496,6 +496,7 @@ check(game.state.phase === 'gameOver' && game.outcome.winner === 'team' && game.
   const st = game.outcome.story, moleName = game.players.find(p => p.id === mole).name;
   check(st && st.headline === 'THE ELVES SAVE CHRISTMAS' && st.paras.length === 4, 'story: elves ending written at game over');
   check(st.paras.every(x => typeof x === 'string' && x.length > 40) && st.paras.join(' ').includes(moleName), 'story: names the Naughty Lister');
+  check(/accomplice from the cocoa line/.test(st.paras[2]), 'story: the finale says what became of the accomplice');
   const { TOWNS } = await import('../api/mole/_story.js');
   check(TOWNS.some(t => st.paras[3].includes(t.name.split(',')[0])), 'story: the ending names a real town');
   check(/appealed \d+ times/.test(st.paras[1]) && /on The List every year since/.test(st.paras[1]), 'story: backstory with the appeal count');

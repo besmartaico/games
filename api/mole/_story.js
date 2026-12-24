@@ -102,8 +102,11 @@ export function backstory(st, name) {
 }
 
 // winner: 'team' | 'mole'. accusedName: the innocent the room named, if any.
-export function ending(st, name, winner, accusedName, byVote) {
+export function ending(st, name, winner, accusedName, byVote, extra = {}) {
   const town = TOWNS[st.town];
+  const acc = extra.accompliceCaught == null ? '' : extra.accompliceCaught
+    ? ` The accomplice from the cocoa line, already standing in the corner, confirmed everything in exchange for a biscuit.`
+    : ` The accomplice from the cocoa line was never caught, and is believed to be somewhere in Ribbon Division, lying low.`;
   if (winner === 'team') {
     return {
       headline: 'THE ELVES SAVE CHRISTMAS',
@@ -113,7 +116,7 @@ export function ending(st, name, winner, accusedName, byVote) {
           ? `${name} was marched to Santa's office at 11:41 p.m., protesting the whole way, and sat in the small chair. Santa did not say anything for a long time. Then he opened the Big Book of Names to a page with a lot of coffee rings on it.`
           : `Nobody quite agreed on a name, but the Elves got the work done so fast that it hardly mattered. The toys were back on the sleigh, and ${name}, standing a little too close to the side door, was asked to sit in the small chair while Santa opened the Big Book of Names to a page with a lot of coffee rings on it.`,
         backstory(st, name),
-        `The toys were found ${TOYS_FOUND[st.toys]}. Sprinkle re-tied every bow. The harnesses came untangled with two minutes to spare. The sleigh left at 11:58.`,
+        `The toys were found ${TOYS_FOUND[st.toys]}.${acc} Sprinkle re-tied every bow. The harnesses came untangled with two minutes to spare. The sleigh left at 11:58.`,
         `${town.saved} Santa listened to the whole story, sighed, and assigned ${name} to ${PUNISHMENTS[st.punishment]}, until further notice.`
       ]
     };
@@ -126,7 +129,7 @@ export function ending(st, name, winner, accusedName, byVote) {
         ? `You marched ${accusedName} to Santa's office. Santa looked at ${accusedName} for a very long time. ${accusedName} looked at the floor. Meanwhile ${name} was in the corridor, eating a cookie, with the keys to Workshop Door Four in one pocket and the Big Book doodles in the other.`
         : `Nobody could agree on a name, and by the time the arguing stopped, so had the clock. ${name} slipped out of the side door with the toys, and everyone was too busy blaming each other to notice.`,
       backstory(st, name),
-      `The sleigh left late, half empty, with the harnesses still in a knot and Blitzen facing backwards. Most of the world got something. One town did not.`,
+      `The sleigh left late, half empty, with the harnesses still in a knot and Blitzen facing backwards.${acc} Most of the world got something. One town did not.`,
       town.ruined
     ]
   };
@@ -154,13 +157,13 @@ export const CHAPTERS = {
     failed: 'The reindeer are harnessed, but something is off. Blitzen keeps looking over his shoulder at Donner with an expression nobody likes. The sleigh will fly, but it is going to drift, and everyone knows whose fault that is. Nobody says it.'
   },
   suspect: {
-    time: '7:15 a.m.', title: 'The big one is gone',
+    time: '7:15 a.m.', title: 'The big one is gone, and it took two',
     paras: [
-      'There is one present that matters more than the rest: the big one, with Santa\'s own tag on it, kept on a shelf by itself. It is gone. The Elf who guards the shelf says the thief took it and then walked straight into the morning cocoa line, as if nothing had happened.',
-      'There are ten Elves in that line and not one of them will say which it was, because Elves are loyal and the cocoa is very good. What you do have is witness statements: who the thief did not look like, who they matched, who they stood beside. Cross the line off until one is left, and accuse.'
+      'There is one present that matters more than the rest: the big one, with Santa\'s own tag on it, kept on a shelf by itself. It is gone. The Elf who guards the shelf saw two figures carry it out. One had a key and kept their face turned away. The other, the one who took the heavy end, walked straight into the morning cocoa line afterwards as if nothing had happened.',
+      'So the Naughty Lister has an accomplice, and the accomplice is one of the ten Elves in that line. Not one of them will say which, because Elves are loyal and the cocoa is very good. What you do have is witness statements: who the accomplice did not look like, who they matched, who they stood beside. Cross the line off until one is left, and accuse. Catch the accomplice, and the Naughty Lister has to carry the next thing alone.'
     ],
-    solved: 'The thief in the cocoa line hands the big present back without a word and goes to stand in the corner. The other nine get their cocoa. The matter is not mentioned again, which is the Elf way.',
-    failed: 'You pointed at the wrong Elf in the cocoa line, and then at another one, and now the whole line is upset and the big present is still missing. It will turn up. Probably. Santa has been told, and has said "hm."'
+    solved: 'The accomplice in the cocoa line hands the big present back without a word and goes to stand in the corner. Asked who the other figure was, they say only that it was "someone with a key" and that they were promised a cut. The other nine get their cocoa. The Naughty Lister, wherever they are, is now working alone.',
+    failed: 'You pointed at the wrong Elf in the cocoa line, and then at another one, and now the whole line is upset, the big present is still missing, and the accomplice is still out there doing the heavy lifting for the Naughty Lister. Santa has been told, and has said "hm."'
   },
   telephone: {
     time: '9:40 a.m.', title: 'The phone lines are cut',
