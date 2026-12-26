@@ -1298,6 +1298,7 @@ export function submitAnswer(game, payload) {
     }
     // Fixed tiles never move, whatever a client sends.
     if (t.board && t.board.fixed && t.board.fixed.some(f => t.board.slots[(t.secret.tiles[f] || {}).slot] !== f)) throw new Error('The tiles already in place cannot move');
+    if (!t.pub.cluesOpen) throw new Error('The tiles are not out yet');
     // No naming the carol until every tile is placed and at least two-thirds stand in their true slot.
     const slots = (t.board && t.board.slots) || [];
     const need = Math.ceil(trueSlots.length * CAROL_RIGHT_SHARE);
