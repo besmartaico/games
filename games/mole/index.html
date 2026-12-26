@@ -219,6 +219,11 @@
     .tiles .tile.locked .lb { color: #9fe0b5; }
     .strip.host .tile-slot { height: 72px; }
     .strip .tile-slot.locked { border-style: solid; border-color: var(--team); }
+    .strip .tile-slot.fixed { border-style: solid; border-color: var(--gold); background: #1c1a10; }
+    .strip .tile-slot .pin { position: absolute; right: 4px; top: 2px; font-size: 12px; }
+    .tiles .tile.fixed { border-color: var(--gold); background: #2a2412; cursor: pointer; box-shadow: inset 0 0 0 1px #f5c84c55; }
+    .tiles .tile.fixed .lb { color: var(--gold); }
+    .strip .tile-slot .lk.fixed { border-top-color: var(--gold); opacity: 1; cursor: default; }
     .strip .tile-slot .lk { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; min-height: 0; padding: 0; border: 0; border-top: 1px dashed #3a4b5a; border-radius: 0 0 9px 9px; background: transparent; font-size: 13px; line-height: 23px; cursor: pointer; opacity: 0.6; touch-action: manipulation; }
     .strip .tile-slot .lk:hover:not(:disabled) { background: #1b2a35; }
     .strip .tile-slot .lk.on { opacity: 1; border-top-color: var(--team); }
@@ -267,7 +272,7 @@
   <script>
     const API = '/api/mole';
     const POLL_INTERVAL = 1500;
-    const FART = 0;
+    const FART = 0, MOO = -1, BAA = -2;
     const qs = new URLSearchParams(location.search);
     const TV = qs.has('tv');
     const CONSOLE = !TV && qs.has('console'); // a host computer: the shared screen plus the host's controls, none of the host's private cards
@@ -364,8 +369,8 @@
       saveSession(state.session); await startPolling();
     }
     async function startGame() {
-      const sel = document.getElementById('mole-mode');
-      try { await doAction('startGame', { moleMode: sel ? sel.value : 'random' }); } catch (e) {}
+      const sel = document.getElementById('mole-mode'), st = document.getElementById('story-mode');
+      try { await doAction('startGame', { moleMode: sel ? sel.value : 'random', story: st ? Number(st.value) : undefined }); } catch (e) {}
     }
     function exitGame() { if (state.pollTimer) clearInterval(state.pollTimer); clearSession(); ui.roleShown = false; render(); }
 
@@ -467,8 +472,8 @@
             <summary>How it works</summary>
             <div class="stack" style="margin-top:10px;font-size:14px;line-height:1.5">
               <p><b>Four tasks</b>, each on a clock, and <b>a point a second</b>. Every player's phone holds part of the solution. Every second you take goes to the <b style="color:var(--mole)">Naughty Lister</b>; every second left when you solve it goes to the <b class="gold">Elves</b>. Fail, and the Naughty Lister takes the whole clock.</p>
-              <p><b>One player is the Naughty Lister.</b> They see the same pieces as you, plus wrong ones they can choose instead. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
-              <p><b>Every sabotage leaves a trace.</b> Somewhere in each round, something small points at the Naughty Lister: a letter, a number, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
+              <p><b>One player is the Naughty Lister.</b> They see the same true pieces as you, and in some rounds a few ways to muddy them: a fart in the carol, a clue that says less. Nobody can see anyone else's phone, and nothing on the shared screen says who held what.</p>
+              <p><b>Every sabotage leaves a trace.</b> Somewhere in most rounds, something small points at the Naughty Lister: a slot number, a face, a word. The more they sabotage, the more there is to find. The finale walks through all of it.</p>
               <p><b>At the end, vote.</b> Whoever gets the most votes is accused. If that is the Naughty Lister, the Elves win no matter the score. If it is an innocent, the Naughty Lister wins. A tie at the top accuses nobody, and the bigger pot wins (ties to the Naughty Lister).</p>
               <p class="small">Shared screen: open <b>${esc(location.origin + location.pathname)}?tv=CODE</b> on a TV browser.</p>
               <p class="small">Testing alone? Host a room and add bots in the lobby. They play every task and vote, and one of them can be the Naughty Lister.</p>
@@ -510,6 +515,8 @@
                  <p class="small" style="margin-bottom:8px">Bots submit notes, read their clues aloud in the table talk feed, take their Telephone turns and vote. One of them can be the Naughty Lister.</p>
                  <div class="row" style="gap:8px;flex-wrap:wrap"><label class="small">Who is the Naughty Lister?</label>
                    <select id="mole-mode"><option value="random">Random (bots included)</option><option value="bot">A bot</option><option value="host">Me</option></select></div></div>` : ''}
+               ${g.stories ? `<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px"><label class="small">Tonight's story</label>
+                 <select id="story-mode">${g.stories.list.map(x => `<option value="${x.id}" ${x.id === g.stories.default ? 'selected' : ''}>Story ${x.id}: ${esc(x.name)}</option>`).join('')}</select></div>` : ''}
                <button class="primary" onclick="startGame()" ${can ? '' : 'disabled'}>${can ? 'Start the game' : 'Need at least 3 players'}</button>
                <div class="row" style="gap:8px;justify-content:center"><button class="small" onclick="doAction('addBot')" ${g.players.length >= 12 ? 'disabled' : ''}>🤖 Add a bot</button>${bots ? `<button class="small" onclick="doAction('removeBot')">Remove a bot</button>` : ''}</div>
                <p class="small center">Shared screen: open <b>${esc(location.host + location.pathname)}?tv=${esc(g.code)}</b> on a TV.</p>
@@ -657,7 +664,7 @@
       return '';
     }
     function triesHtml(t) {
-      return `<span class="small">Wrong answers cost 30 s${t.penalty ? ` · ${t.penalty} s lost so far` : ''}</span>`;
+      return `<span class="small">Wrong answers cost 15 s${t.penalty ? ` · ${t.penalty} s lost so far` : ''}</span>`;
     }
 
     // ===== Audio =====
@@ -667,27 +674,51 @@
       return audio.ctx;
     }
     const BEAT = 0.5; // seconds per beat (120 bpm)
-    function playNote(midi, beats, at) {
+    const PREVIEW_BEAT = 0.8; // a tapped tile plays slower and for its whole length, so lengths are easy to tell apart
+    function playNote(midi, beats, at, beatLen, sustain) {
       const c = ctx(); const t0 = at != null ? at : c.currentTime;
-      if (midi === FART) return playFart(t0);
-      const dur = Math.max(0.15, beats * BEAT * 0.92);
+      const b = beatLen || BEAT;
+      const dur = Math.max(0.15, beats * b * (sustain ? 1 : 0.92));
+      if (midi === FART) return playFart(t0, dur);
+      if (midi === MOO) return playMoo(t0, dur);
+      if (midi === BAA) return playBaa(t0, dur);
       const o = c.createOscillator(); const gnode = c.createGain();
       o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
       gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
       gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(gnode).connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.05);
     }
-    function playFart(t0) {
-      const c = ctx();
+    // The three sabotage sounds last as long as the note they replace.
+    function playFart(t0, dur) {
+      const c = ctx(); const d = Math.max(0.4, dur || 0.5);
       const o = c.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + 0.45);
+      o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + d * 0.9);
       const lfo = c.createOscillator(); lfo.frequency.value = 28; const lg = c.createGain(); lg.gain.value = 25;
       lfo.connect(lg).connect(o.frequency);
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
-      const gnode = c.createGain(); gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.7, t0 + 0.03); gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
-      o.connect(f).connect(gnode).connect(c.destination); o.start(t0); lfo.start(t0); o.stop(t0 + 0.55); lfo.stop(t0 + 0.55);
+      const gnode = c.createGain(); gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.7, t0 + 0.03); gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(f).connect(gnode).connect(c.destination); o.start(t0); lfo.start(t0); o.stop(t0 + d + 0.05); lfo.stop(t0 + d + 0.05);
     }
-    function previewNote(midi, beats) { playNote(midi, beats || 1); }
+    function playMoo(t0, dur) {
+      const c = ctx(); const d = Math.max(0.5, dur || 0.6);
+      const o = c.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(140, t0); o.frequency.linearRampToValueAtTime(175, t0 + d * 0.3); o.frequency.exponentialRampToValueAtTime(95, t0 + d);
+      const lfo = c.createOscillator(); lfo.frequency.value = 5.5; const lg = c.createGain(); lg.gain.value = 6; lfo.connect(lg).connect(o.frequency);
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(500, t0); f.frequency.linearRampToValueAtTime(260, t0 + d); f.Q.value = 2.5;
+      const gnode = c.createGain(); gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.8, t0 + 0.08); gnode.gain.setValueAtTime(0.8, t0 + d * 0.7); gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(f).connect(gnode).connect(c.destination); o.start(t0); lfo.start(t0); o.stop(t0 + d + 0.05); lfo.stop(t0 + d + 0.05);
+    }
+    function playBaa(t0, dur) {
+      const c = ctx(); const d = Math.max(0.5, dur || 0.6);
+      const o = c.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(330, t0); o.frequency.linearRampToValueAtTime(290, t0 + d);
+      const lfo = c.createOscillator(); lfo.frequency.value = 11; const lg = c.createGain(); lg.gain.value = 0.35; // fast tremolo: the bleat
+      const am = c.createGain(); am.gain.value = 0.5; lfo.connect(lg).connect(am.gain);
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 1.2;
+      const gnode = c.createGain(); gnode.gain.setValueAtTime(0.0001, t0); gnode.gain.exponentialRampToValueAtTime(0.9, t0 + 0.05); gnode.gain.setValueAtTime(0.9, t0 + d * 0.75); gnode.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(f).connect(am).connect(gnode).connect(c.destination); o.start(t0); lfo.start(t0); o.stop(t0 + d + 0.05); lfo.stop(t0 + d + 0.05);
+    }
+    function previewNote(midi, beats) { playNote(midi, beats || 1, null, PREVIEW_BEAT, true); }
     function playSolution(melody, beats) {
       const c = ctx(); let t = c.currentTime + 0.1;
       melody.forEach((m, i) => { if (m != null) playNote(m, beats[i], t); t += beats[i] * BEAT; });
@@ -719,7 +750,7 @@
         if (!pub.cluesOpen) {
           priv = `<div class="panel private"><h3>Your notes (private)</h3>
             <p class="small" style="margin-bottom:10px">${isMole
-              ? 'Nobody can hear these, including you. For each note choose the true note or a sabotage. A sabotaged note plays wrong AND comes with a false clue. Every sabotage leaves a trace.'
+              ? 'Nobody can hear these, including you. For each note send the true note, or swap it for a fart, a cow or a sheep. The clue stays true either way. Every swap leaves a small trace.'
               : 'Nobody can hear these, including you. Submit them. Once every note is in, you get a private clue for each of your notes to read aloud.'}</p>
             <div class="stack" style="gap:8px">${yt.notes.map(n => `
               <div class="note-card"><div class="row"><b>Note ${n.n}</b>${barHtml(n.beats)}<span class="grow"></span>${n.submitted ? '<span class="small">✓ sent</span>' : ''}</div>
@@ -742,25 +773,26 @@
       if (!pub.cluesOpen) {
         return priv + `<div class="panel shared"><h3>Shared screen</h3>
           <p><b>${pub.submittedCount} of ${pub.total} notes in.</b> The tiles appear when the last note lands.</p>
-          <div class="strip" style="margin-top:10px">${Array.from({ length: pub.total }, (_, i) => `<div class="tile-slot" style="width:${tileW(2)}px"><span class="n">${i + 1}</span></div>`).join('')}</div>
-          <p class="small" style="margin-top:8px">${pub.total} slots.</p></div>`;
+          <div class="strip" style="margin-top:10px">${Array.from({ length: pub.slots || pub.total }, (_, i) => `<div class="tile-slot ${(pub.fixedSlots || []).includes(i) ? 'fixed' : ''}" style="width:${tileW(2)}px"><span class="n">${i + 1}</span>${(pub.fixedSlots || []).includes(i) ? '<span class="pin">📌</span>' : ''}</div>`).join('')}</div>
+          <p class="small" style="margin-top:8px">${pub.slots || pub.total} slots. ${(pub.fixedSlots || []).length ? `${(pub.fixedSlots || []).length} notes are already in place (📌) and will appear with the rest.` : ''}</p></div>`;
       }
       // Tiles are out: the host drags them around the workbench and into the slots; anyone can tap a tile to hear it.
-      const slots = boardSlots(g, pub.total);
+      const total = pub.slots || pub.total;
+      const slots = boardSlots(g, total);
       const placed = new Set(slots.filter(Boolean));
       // Every slot is the same width (wide enough for the longest tile): the strip says nothing about which note goes where.
       const slotW = Math.max(tileW(2), ...pub.tray.map(x => tileW(x.beats)));
-      const lk = lockedSet(g);
-      const strip = `<div class="strip ${host ? 'host' : ''}">${slots.map((l, i) => `<div class="tile-slot ${l && lk.has(l) ? 'locked' : ''}" data-i="${i}" style="width:${slotW}px"><span class="n">${i + 1}</span>${lockBtn(g, l)}</div>`).join('')}</div>`;
-      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''} ${lk.has(x.label) ? 'locked' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
+      const lk = lockedSet(g), fx = fixedSet(g);
+      const strip = `<div class="strip ${host ? 'host' : ''}">${slots.map((l, i) => `<div class="tile-slot ${l && lk.has(l) ? 'locked' : ''} ${l && fx.has(l) ? 'fixed' : ''}" data-i="${i}" style="width:${slotW}px"><span class="n">${i + 1}</span>${lockBtn(g, l)}</div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${pub.tray.map(x => `<div class="tile ${host && !fx.has(x.label) ? 'draggable' : ''} ${placed.has(x.label) ? 'placed' : ''} ${lk.has(x.label) ? 'locked' : ''} ${fx.has(x.label) ? 'fixed' : ''}" data-label="${x.label}" style="width:${tileW(x.beats)}px" onpointerdown="tileDown(event,'${x.label}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)"><span class="lb">${esc(x.label)}</span><span class="nbar"></span></div>`).join('')}</div>`;
       const shared = `<div class="panel shared"><h3>Shared screen · the melody</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
         ${host ? `<p class="small" style="margin-top:8px">Tap a tile to hear it. Drag tiles around the workbench to sort them, and into the slots to build the melody. The padlock under a placed tile locks it in place (green); tap it again to free it.</p>
           <div class="row" style="margin-top:10px"><button class="grow" onclick="doAction('play')">▶ Play what is on the board</button></div>
-          ${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}
-          <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < pub.total ? `Place every tile first (${placed.size} of ${pub.total})` : 'Name the carol...'}" ${placed.size < pub.total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
-          <p class="small" style="margin-top:6px">The carol can only be named once every tile is in its right place. Wrong names cost 30 s.</p>`
-          : `${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${triesHtml(t)}</p>`}
+          ${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.need ? ` (need ${pub.lastCheck.need})` : ''}${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}
+          <div class="row" style="margin-top:10px"><input type="text" id="answer-input" class="grow" placeholder="${placed.size < total ? `Place every tile first (${placed.size} of ${total})` : 'Name the carol...'}" ${placed.size < total ? 'disabled' : ''} onkeydown="if(event.key==='Enter')answerCarol()"><button class="primary" onclick="answerCarol()" ${placed.size < pub.total ? 'disabled' : ''}>Guess</button></div>${triesHtml(t)}
+          <p class="small" style="margin-top:6px">Place every tile, then name the carol: it counts once at least two-thirds of the tiles are in their right slots. Wrong names cost 15 s.</p>`
+          : `${pub.lastCheck ? `<div class="check-box">Last check: <b>${pub.lastCheck.correct} of ${pub.lastCheck.total}</b> notes in the right slot${pub.lastCheck.need ? ` (need ${pub.lastCheck.need})` : ''}${pub.lastCheck.n > 1 ? ` <span class="small">(check ${pub.lastCheck.n})</span>` : ''}</div>` : ''}<p class="small" style="margin-top:8px">Tap a tile to hear it. The clues are on each phone: read yours aloud. The host moves the tiles and plays the melody. ${triesHtml(t)}</p>`}
         ${(TV || CONSOLE) && !ui.soundOn ? `<p class="small" style="margin-top:8px">Tap "Enable sound" at the top right so this screen can play the notes.</p>` : ''}
       </div>`;
       return priv + shared;
@@ -768,15 +800,18 @@
     // The host's own drags are the source of truth on the host device (a poll can carry an older board);
     // everyone else mirrors the server's copy.
     function lockedSet(g) { return new Set(isHost(g) && ui.slotsTask === g.taskIdx ? ui.locked : ((g.task.board && g.task.board.locked) || [])); }
+    // Fixed tiles were placed by the deal: they never move and never unlock.
+    function fixedSet(g) { return new Set((g.task && g.task.board && g.task.board.fixed) || []); }
     // Host only: lock a placed tile in its slot (green). Locked tiles cannot be dragged or bumped; tap the lock again to free it.
     function toggleLock(label) {
-      const g = state.game; if (!isHost(g) || !ui.slots || !ui.slots.includes(label)) return;
+      const g = state.game; if (!isHost(g) || !ui.slots || !ui.slots.includes(label) || fixedSet(g).has(label)) return;
       ui.locked = ui.locked.includes(label) ? ui.locked.filter(l => l !== label) : [...ui.locked, label];
       render(true); syncBoard({ slots: ui.slots, bench: ui.bench, locked: ui.locked });
     }
     // The padlock sits in the slot, under the tile, so a tap on the tile itself only ever plays it.
     function lockBtn(g, label) {
       if (!isHost(g) || !label) return '';
+      if (fixedSet(g).has(label)) return `<button class="lk on fixed" title="Placed by the deal" onclick="event.preventDefault()">📌</button>`;
       const on = lockedSet(g).has(label);
       // pointerup, not click: a pointerdown elsewhere on the board calls preventDefault, which can swallow the click.
       return `<button class="lk ${on ? 'on' : ''}" title="${on ? 'Unlock' : 'Lock in place'}" onpointerup="toggleLock('${label}')" onclick="event.preventDefault()">${on ? '🔒' : '🔓'}</button>`;
@@ -826,14 +861,14 @@
     function playTile(label) {
       const g = state.game; if (!g || !g.task || g.task.type !== 'carol') return;
       const x = g.task.pub.tray.find(z => z.label === label); if (!x) return;
-      playNote(x.midi, x.beats);
+      playNote(x.midi, x.beats, null, PREVIEW_BEAT, true);
       const el = document.querySelector(`.tiles .tile[data-label="${label}"]`);
-      if (el) { el.classList.add('playing'); setTimeout(() => el.classList.remove('playing'), Math.max(200, x.beats * BEAT * 1000)); }
+      if (el) { el.classList.add('playing'); setTimeout(() => el.classList.remove('playing'), Math.max(200, x.beats * PREVIEW_BEAT * 1000)); }
     }
     function tileDown(e, label) {
       const el = e.currentTarget;
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      ui.drag = { label, el, sx: e.clientX, sy: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, moved: false, can: isHost(state.game) && !lockedSet(state.game).has(label) };
+      ui.drag = { label, el, sx: e.clientX, sy: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, moved: false, can: isHost(state.game) && !lockedSet(state.game).has(label) && !fixedSet(state.game).has(label) };
       e.preventDefault();
     }
     function tileMove(e) {
@@ -885,7 +920,7 @@
     async function answerCarol() {
       const el = document.getElementById('answer-input'); const answer = (el.value || '').trim(); if (!answer) return;
       // The live board travels with the name, so the server never judges a stale sync.
-      try { const r = await doAction('answer', { answer, slots: [...ui.slots], locked: [...ui.locked] }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not it. 30 seconds off the clock.', 'error'); el.value = ''; } } catch (e) {}
+      try { const r = await doAction('answer', { answer, slots: [...ui.slots], locked: [...ui.locked] }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not it. 15 seconds off the clock.', 'error'); el.value = ''; } } catch (e) {}
     }
 
     // ===== Task: Reindeer =====
@@ -895,15 +930,16 @@
       const placed = new Set(slots.filter(Boolean));
       const clues = g.you && g.you.task && g.you.task.clues;
       const priv = clues ? `<div class="panel private"><h3>Your facts (private)</h3>
-        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read these aloud. Where a box gives two lines, both are true: the full fact, or a padded one that says less. Read one and tap the line you read. Padding leaves a trace.' : 'Read these out loud. They are all true.'}</p>
+        <p class="small" style="margin-bottom:10px">${g.you.role === 'mole' ? 'Read these aloud, or do not, or read them wrong. No menu this round and nothing on this screen will catch you; only the table can. Everything written here is true.' : 'Read these out loud. They are all true.'}</p>
         <div class="stack" style="gap:8px">${clues.map((c, ci) => c.options
           ? `<div class="clue">${c.options.map((o, oi) => `<button class="opt ${o.kind === 'full' ? 'true' : 'soft'} ${c.read === oi ? 'read' : ''}" onclick="doAction('markRead',{clueIdx:${ci},optIdx:${oi}})"><span class="tag ${o.kind === 'full' ? 'true' : 'soft'}">${c.read === oi ? 'read ✓' : (o.kind === 'full' ? 'full' : 'padded')}</span>${esc(o.text)}</button>`).join('')}</div>`
           : `<div class="clue">${esc(c.text)}</div>`).join('')}</div></div>` : '';
-      const strip = `<div class="strip ${host ? 'host' : ''}">${slots.map((n, i) => `<div class="tile-slot wide ${n && lockedSet(g).has(n) ? 'locked' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span>${lockBtn(g, n)}</div>`).join('')}</div>`;
-      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''} ${lockedSet(g).has(n) ? 'locked' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}</div>`).join('')}</div>`;
+      const fxr = fixedSet(g);
+      const strip = `<div class="strip ${host ? 'host' : ''}">${slots.map((n, i) => `<div class="tile-slot wide ${n && lockedSet(g).has(n) ? 'locked' : ''} ${n && fxr.has(n) ? 'fixed' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="nbar"></span>${lockBtn(g, n)}</div>`).join('')}</div>`;
+      const tiles = `<div class="tiles">${t.pub.names.map(n => `<div class="tile name ${host && !fxr.has(n) ? 'draggable' : ''} ${placed.has(n) ? 'placed' : ''} ${lockedSet(g).has(n) ? 'locked' : ''} ${fxr.has(n) ? 'fixed' : ''}" data-label="${n}" onpointerdown="tileDown(event,'${n}')" onpointermove="tileMove(event)" onpointerup="tileUp(event)" onpointercancel="tileCancel(event)">${esc(n)}</div>`).join('')}</div>`;
       const board = `<div class="panel shared"><h3>Shared screen · the sleigh line (1 = front)</h3>
         <div class="board" id="board">${strip}<div class="bench" id="bench"><span class="hint">workbench</span></div>${tiles}</div>
-        ${host ? `<p class="small" style="margin-top:8px">Drag the reindeer around the workbench to sort them, and into the slots. Dropping on a full slot swaps the two.</p>
+        ${host ? `<p class="small" style="margin-top:8px">Two reindeer (📌) are already where they belong. Drag the rest around the workbench to sort them, and into the slots. Dropping on a full slot swaps the two.</p>
           <div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerReindeer()" ${placed.size === 9 ? '' : 'disabled'}>Submit the lineup</button>${triesHtml(t)}</div>`
           : `<p class="small" style="margin-top:8px">The host arranges the reindeer. ${triesHtml(t)}</p>`}
         ${t.pub.lastCheck ? `<div class="check-box">Last check: <b>${t.pub.lastCheck.correct} of 9</b> reindeer in the right spot${t.pub.lastCheck.n > 1 ? ` <span class="small">(check ${t.pub.lastCheck.n})</span>` : ''}</div>` : ''}
@@ -918,7 +954,7 @@
       boardTimer = setTimeout(async () => { boardTimer = null; const b = boardPending; boardPending = null; try { await api('action', Object.assign({}, state.session, { action: 'board', payload: { board: b } })); } catch (e) {} }, 250);
     }
     async function answerReindeer() {
-      try { const r = await doAction('answer', { order: [...ui.slots] }); if (r && !r.solved) toast(r.failed ? `Wrong (${r.correct} of 9 right), and the clock ran out.` : `${r.correct} of 9 in the right spot. 30 seconds off the clock.`, 'error'); } catch (e) {}
+      try { const r = await doAction('answer', { order: [...ui.slots] }); if (r && !r.solved) toast(r.failed ? `Wrong (${r.correct} of 9 right), and the clock ran out.` : `${r.correct} of 9 in the right spot. 15 seconds off the clock.`, 'error'); } catch (e) {}
     }
 
     // ===== Task: Suspect =====
@@ -981,7 +1017,7 @@
       let shared = `<div class="panel shared"><h3>Shared screen · the line · ${left} of ${lineup.length} still standing</h3>
         <div class="lineup ten">${lineup.map((f, i) => `<div class="suspect ${ui.suspectPick === i ? 'selected' : ''} ${crossed.has(i) ? 'crossed' : ''}"><div class="facebox" ${host ? `onclick="ui.suspectPick=${ui.suspectPick === i ? 'null' : i};render(true)"` : ''}><div class="num">#${i + 1}</div>${faceSvg(f)}</div>${host ? `<button class="xbtn ${crossed.has(i) ? 'on' : ''}" onclick="crossOff(${i})">${crossed.has(i) ? '↩ back in' : '✕ rule out'}</button>` : ''}</div>`).join('')}</div>`;
       if (host) shared += `<div class="row" style="margin-top:10px"><button class="primary grow" onclick="answerSuspect()" ${ui.suspectPick == null ? 'disabled' : ''}>Accuse suspect ${ui.suspectPick == null ? '' : '#' + (ui.suspectPick + 1)}</button>${triesHtml(t)}</div>
-        <p class="small" style="margin-top:6px">Tap a face to pick it, "rule out" under a face to cross it off for everyone. Wrong accusations cost 30 s.</p>`;
+        <p class="small" style="margin-top:6px">Tap a face to pick it, "rule out" under a face to cross it off for everyone. Wrong accusations cost 15 s.</p>`;
       else shared += `<p class="small" style="margin-top:8px">Read your statements aloud. The host crosses faces off and accuses. ${triesHtml(t)}</p>`;
       return priv + shared + '</div>';
     }
@@ -991,7 +1027,7 @@
       render(true); syncBoard({ crossed: ui.crossed });
     }
     async function answerSuspect() {
-      try { const r = await doAction('answer', { suspect: ui.suspectPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not them. 30 seconds off the clock.', 'error'); ui.suspectPick = null; } } catch (e) {}
+      try { const r = await doAction('answer', { suspect: ui.suspectPick }); if (r && !r.solved) { toast(r.failed ? 'Wrong, and the clock ran out.' : 'Not them. 15 seconds off the clock.', 'error'); ui.suspectPick = null; } } catch (e) {}
     }
 
     // ===== Task: Telephone =====
@@ -1022,7 +1058,7 @@
           ${host ? `<p class="small" style="margin-bottom:6px">Agree on one guess out loud, then type it here.</p><input type="text" id="tele-guess" maxlength="140" placeholder="The table's guess" autocomplete="off"><button class="primary wide" style="margin-top:8px" onclick="teleGuess()">Lock in the guess</button>${triesHtml(t)}` : `<p class="small">Agree on a guess out loud. The host types it in. ${triesHtml(t)}</p>`}`;
       } else {
         shared += `<div class="judge"><div class="half"><div class="k">The original scene</div><div class="v gold">${esc(pub.scene)}</div></div><div class="half"><div class="k">The table's guess</div><div class="v">${esc(pub.guess)}</div></div></div>
-          ${host ? `<div class="row" style="margin-top:12px"><button class="primary grow" onclick="teleJudge(true)">✓ That counts</button><button class="danger grow" onclick="teleJudge(false)">✗ Not it · 30 s</button></div><p class="small" style="margin-top:6px">Your call. A miss shows the whole chain with names and starts a new scene with the next person in line.</p>` : `<p class="small" style="margin-top:10px">The host rules on whether that counts.</p>`}`;
+          ${host ? `<div class="row" style="margin-top:12px"><button class="primary grow" onclick="teleJudge(true)">✓ That counts</button><button class="danger grow" onclick="teleJudge(false)">✗ Not it · 15 s</button></div><p class="small" style="margin-top:6px">Your call. A miss shows the whole chain with names and starts a new scene with the next person in line.</p>` : `<p class="small" style="margin-top:10px">The host rules on whether that counts.</p>`}`;
       }
       if (pub.reveals && pub.reveals.length) {
         shared += [...pub.reveals].reverse().map(rv => `<div class="reveal"><h3>Chain ${rv.round} · missed</h3>
@@ -1037,7 +1073,7 @@
       try { await doAction('telephoneGuess', { text }); } catch (e) {}
     }
     async function teleJudge(correct) {
-      try { const r = await doAction('telephoneJudge', { correct }); if (r && !r.solved) toast(r.failed ? 'Not it, and the clock ran out.' : `Not it. 30 seconds off. Chain ${r.round} starts now.`, 'error'); } catch (e) {}
+      try { const r = await doAction('telephoneJudge', { correct }); if (r && !r.solved) toast(r.failed ? 'Not it, and the clock ran out.' : `Not it. 15 seconds off. Chain ${r.round} starts now.`, 'error'); } catch (e) {}
     }
     async function teleSubmitText() {
       const el = document.getElementById('tele-text'); const text = (el && el.value || '').trim();

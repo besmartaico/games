@@ -89,9 +89,11 @@ export const TOYS_FOUND = [
   'in the cookie kitchen, behind the bag that said SUGAR and contained salt'
 ];
 
-export function pickStory(rnd) {
+export function pickStory(rnd, storyId) {
   const idx = arr => Math.floor(rnd() * arr.length);
+  const id = STORIES[storyId] ? Number(storyId) : DEFAULT_STORY;
   return {
+    id,
     town: idx(TOWNS), offence: idx(OFFENCES), official: idx(OFFICIALS), reason: idx(APPEAL_REASONS),
     punishment: idx(PUNISHMENTS), toys: idx(TOYS_FOUND), appeals: 3 + Math.floor(rnd() * 9), year: 1994 + Math.floor(rnd() * 28)
   };
@@ -103,6 +105,8 @@ export function backstory(st, name) {
 
 // winner: 'team' | 'mole'. accusedName: the innocent the room named, if any.
 export function ending(st, name, winner, accusedName, byVote, extra = {}) {
+  const S = storyFor(st);
+  if (S.id !== 1) return S.ending(st, name, winner, accusedName, byVote, extra);
   const town = TOWNS[st.town];
   const acc = extra.accompliceCaught == null ? '' : extra.accompliceCaught
     ? ` The accomplice from the cocoa line, already standing in the corner, confirmed everything in exchange for a biscuit.`
@@ -183,3 +187,13 @@ export const VOTE_CHAPTER = {
     'One of you has been in every job tonight, slowing it down, nudging a clue, humming the wrong note, drawing the wrong thing with great confidence. Every bit of mischief left a trace. Think about the letters, the numbers, the reindeer. Then say a name, and we march them in.'
   ]
 };
+
+// ============ The stories ============
+// Story 1 is the one above (the stolen toys). Story 2 is in _story2.js. A room picks one at
+// the start; the briefing, chapters, vote scene and endings all come from that story.
+import { STORY2 } from './_story2.js';
+export const STORY1 = { id: 1, name: 'The Stolen Toys', briefing: BRIEFING, chapters: CHAPTERS, voteChapter: VOTE_CHAPTER, ending };
+export const STORIES = { 1: STORY1, 2: STORY2 };
+export const DEFAULT_STORY = 2;
+export const STORY_LIST = Object.values(STORIES).map(S => ({ id: S.id, name: S.name }));
+export function storyFor(st) { return STORIES[st && st.id] || STORY1; }

@@ -79,9 +79,15 @@ function leakCheck(label) {
 leakCheck('role');
 {
   const rv = lib.redactState(game, null);
-  check(rv.briefing && rv.briefing.paras.length === 5 && /Workshop Door Four/.test(rv.briefing.paras[0]), 'briefing is sent in the role phase');
-  const { CHAPTERS } = await import('../api/mole/_story.js');
-  check(['carol', 'reindeer', 'suspect', 'telephone'].every(k => CHAPTERS[k] && CHAPTERS[k].paras.length >= 2 && CHAPTERS[k].solved && CHAPTERS[k].failed), 'every task has a chapter with both aftermaths');
+  check(rv.briefing && rv.briefing.paras.length === 5 && /eggnog/.test(rv.briefing.paras[0]) && rv.story && rv.story.id === 2, 'briefing is sent in the role phase (story 2, The Eggnog Incident, is the default)');
+  const { STORIES } = await import('../api/mole/_story.js');
+  for (const S of Object.values(STORIES)) check(['carol', 'reindeer', 'suspect', 'telephone'].every(k => S.chapters[k] && S.chapters[k].paras.length >= 2 && S.chapters[k].solved && S.chapters[k].failed) && S.briefing.paras.length === 5 && S.voteChapter.paras.length >= 1, `story ${S.id} (${S.name}) has a briefing, a chapter per task with both aftermaths, and a vote scene`);
+  {
+    const g1 = lib.newGame({ id: 'h1', token: 't', name: 'H', joined: 0 }); lib.addPlayer(g1, 'A'); lib.addPlayer(g1, 'B');
+    check(lib.redactState(g1, 'h1').stories && lib.redactState(g1, 'h1').stories.list.length === 2, 'the lobby lists both stories');
+    lib.startGame(g1, 'host', 1);
+    check(lib.redactState(g1, null).story.id === 1 && /Workshop Door Four/.test(lib.redactState(g1, null).briefing.paras[0]), 'story 1 can still be chosen');
+  }
 }
 
 lib.beginTasks(game);
@@ -93,22 +99,32 @@ leakCheck('carol');
 // Everyone submits their notes. Nobody sees a pitch or a slot; the mole sabotages two
 // (one wrong pitch, one fart). Clues stay closed until the last note is in.
 const carolTitle = game.task.secret.title;
-const N = game.task.pub.total;
-check(N >= 12 && N <= 15 && game.players.every(p => game.task.perPlayer[p.id].notes.length >= 2), `${N} notes for 5 players, at least two each`);
+const N = game.task.pub.slots;
+const FIXED = game.task.pub.fixedSlots;
+check(N >= 12 && N <= 20 && FIXED.length >= 2 && FIXED.length <= 4 && game.task.pub.total === N - FIXED.length && game.players.every(p => game.task.perPlayer[p.id].notes.length >= 2), `${N} notes for 5 players, ${FIXED.length} pre-placed, at least two dealt to each player`);
 check(!('beats' in game.task.pub) && game.task.secret.beats.length === N && game.task.board.slots.length === N, 'board sized to the song; slot lengths never public');
+{
+  // The deal goes round the table in seat order: the holder of slot i is seat ((i-1) mod players)+1. That is the round's tell.
+  const P = game.players.length; let ok = true;
+  for (const p of game.players) for (const n of game.task.secret.deal[p.id]) if (((n.pos) % P) + 1 !== p.seat) ok = false;
+  check(ok, 'notes are dealt round the table in seat order (slot number mod table size = seat)');
+}
 for (const p of game.players) {
   const v = lib.redactState(game, p.id).you.task;
   check(v.notes.every(n => n.pos == null && n.midi == null && typeof n.beats === 'number'), `${p.name}: cards show length only`);
-  if (p.id === mole) check(v.options && v.options.length === 3, 'mole sees True / Wrong note / Fart');
+  if (p.id === mole) check(v.options && v.options.length === 4 && v.options.every(o => ['true', 'fart', 'moo', 'baa'].includes(o.id)), 'mole sees True / Fart / Cow / Sheep, and no wrong-pitch option');
   else check(!v.options, `${p.name} (innocent) sees no options`);
   if (p.id === host.id) continue; // host submits last (and may be the mole)
-  if (p.id === mole) lib.submitNotes(game, p.id, { 1: 'off', 2: 'fart', 3: 'true' });
+  if (p.id === mole) lib.submitNotes(game, p.id, { 1: 'moo', 2: 'fart', 3: 'true' });
   else lib.submitNotes(game, p.id, { 1: 'fart' }); // innocents cannot sabotage; ignored
 }
 check(!game.task.pub.cluesOpen && game.task.pub.tray.length === 0 && !lib.redactState(game, innocent).you.task.clues, 'tiles and clues held back until every note is in');
-lib.submitNotes(game, host.id, host.id === mole ? { 1: 'off', 2: 'fart', 3: 'true' } : {});
-check(game.task.pub.submittedCount === N && game.task.pub.cluesOpen, 'last note in opens the clues');
-check(game.task.pub.tray.length === N && game.task.pub.tray.every(x => typeof x.midi === 'number'), 'one tile per note, each with a pitch anyone may tap to hear');
+check(lib.redactState(game, innocent).task.pub.fixedSlots.length === FIXED.length && !('deal' in lib.redactState(game, innocent).task.pub), 'the shared screen shows which slots are pre-placed and nothing about the deal');
+lib.submitNotes(game, host.id, host.id === mole ? { 1: 'moo', 2: 'fart', 3: 'true' } : {});
+check(game.task.pub.submittedCount === game.task.pub.total && game.task.pub.cluesOpen, 'last note in opens the clues');
+check(FIXED.every(i => game.task.board.slots[i] && game.task.board.fixed.includes(game.task.board.slots[i]) && game.task.board.locked.includes(game.task.board.slots[i])) && game.task.board.slots.filter(Boolean).length === FIXED.length, 'the pre-placed tiles start on the board, in their true slots, locked');
+check(game.task.pub.tray.length === N && game.task.pub.tray.every(x => typeof x.midi === 'number'), 'one tile per note (pre-placed included), each with a pitch anyone may tap to hear');
+check(game.task.pub.tray.filter(x => x.midi <= 0).length === Math.min(2, game.task.perPlayer[mole].notes.length) && game.task.pub.tray.every(x => x.midi > 0 || [content.FART, content.MOO, content.BAA].includes(x.midi)), 'sabotaged tiles carry a sound, never a wrong pitch');
 check(!('clues' in game.task.pub), 'clues are not on the shared screen');
 {
   let total = 0, own = true;
@@ -119,7 +135,7 @@ check(!('clues' in game.task.pub), 'clues are not on the shared screen');
     if (!v.clues.every(c => mine.has(c.tile) && c.text.includes('Tile ' + c.tile))) own = false;
     if (p.id === mole) {
       const slotOf = {}; game.task.secret.trueSlots.forEach((l, i) => { slotOf[l] = i; });
-      const impliedSlot = (text) => { let m; if (/very first/.test(text)) return 0; if (/the last note/.test(text)) return N - 1; if ((m = text.match(/in slot (\d+)/))) return Number(m[1]) - 1; if ((m = text.match(/right after tile (\w)/))) return slotOf[m[1]] + 1; if ((m = text.match(/right before tile (\w)/))) return slotOf[m[1]] - 1; if ((m = text.match(/is (\d+) slots after tile (\w)/))) return slotOf[m[2]] + Number(m[1]); if ((m = text.match(/is (\d+) slots before tile (\w)/))) return slotOf[m[2]] - Number(m[1]); return NaN; };
+      const impliedSlot = (text) => { let m; if (/very first/.test(text)) return 0; if (/the last note/.test(text)) return N - 1; if ((m = text.match(/in slot (\d+)\./))) return Number(m[1]) - 1; if ((m = text.match(/right after tile (\w)/))) return slotOf[m[1]] + 1; if ((m = text.match(/right before tile (\w)/))) return slotOf[m[1]] - 1; if ((m = text.match(/is exactly (\d+) slots after tile (\w)/))) return slotOf[m[2]] + Number(m[1]); if ((m = text.match(/is exactly (\d+) slots before tile (\w)/))) return slotOf[m[2]] - Number(m[1]); return NaN; };
       const padWords = /\b(somewhere|within|half)\b/;
       const paddedTrue = (text) => { let m;
         if ((m = text.match(/^Tile (\w) comes somewhere (after|before) tile (\w)\.$/))) return m[2] === 'after' ? slotOf[m[1]] > slotOf[m[3]] : slotOf[m[1]] < slotOf[m[3]];
@@ -132,15 +148,19 @@ check(!('clues' in game.task.pub), 'clues are not on the shared screen');
       check(game.players.every(q => game.task.perPlayer[q.id].clues.every(c => !padWords.test(c.text))), 'no dealt carol clue uses a tell word (somewhere, within, half)');
     } else check(!v.clues.some(c => c.options), `${p.name} (innocent) gets plain true clues, no menu`);
   }
-  check(total === N && own, 'each player privately holds exactly the clues for their own notes');
+  check(total === N - FIXED.length && own, 'each player privately holds exactly the clues for their own notes; pre-placed tiles have none');
 }
 lib.submitNotes(game, innocent, {});
-check(game.task.pub.submittedCount === N, 'submitting again changes nothing');
+check(game.task.pub.submittedCount === game.task.pub.total, 'submitting again changes nothing');
 const sab = game.task.secret.sabotaged;
 const moleNotes = game.task.perPlayer[mole].notes.length;
 check(sab.length === Math.min(2, moleNotes), `mole sabotaged ${sab.length} notes`);
-const moleLetters = [...new Set(game.players.find(p => p.id === mole).name.toUpperCase().replace(/[^A-Z]/g, ''))].slice(0, 3);
-check(sab.every((l, i) => l === moleLetters[i]), `sabotaged tiles carry the mole's name letters in order (${sab.join(',')} for ${moleLetters.join('')})`);
+{
+  const P = game.players.length, seatM = game.players.find(p => p.id === mole).seat;
+  check(sab.every(l => ((game.task.secret.tiles[l].slot) % P) + 1 === seatM), `a sabotaged tile's true slot points at the Mole's seat (slots ${sab.map(l => game.task.secret.tiles[l].slot + 1).join(',')} -> seat #${seatM} at a table of ${P})`);
+  const letters = Object.keys(game.task.secret.tiles);
+  check(new Set(letters).size === letters.length && !sab.every(l => game.players.find(p => p.id === mole).name.toUpperCase().includes(l)), 'tile letters are random: no name letters on the sabotaged tiles');
+}
 check(game.task.pub.tray.every(x => !('pid' in x) && !('slot' in x) && !('sab' in x)), 'tray tiles carry no owner, slot or sabotage flag (pitch is audible by design)');
 const innocentView = lib.redactState(game, innocent);
 check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden before result');
@@ -152,18 +172,20 @@ check(!JSON.stringify(innocentView).includes(carolTitle), 'carol title hidden be
   const slotOf = {}; let progress = true;
   const textOf = game.task.secret.clues;
   const placed = new Set();
+  for (const l of game.task.board.fixed) { slotOf[l] = game.task.secret.tiles[l].slot; placed.add(l); } // pre-placed tiles are on the board already
   while (progress) {
     progress = false;
     for (const l of honest) {
       if (placed.has(l)) continue;
       const c = textOf[l]; let m;
+      if (!c) continue;
       if (/very first note/.test(c)) slotOf[l] = 0;
       else if (/the last note/.test(c)) slotOf[l] = N - 1;
-      else if ((m = c.match(/in slot (\d+)/))) slotOf[l] = Number(m[1]) - 1;
+      else if ((m = c.match(/in slot (\d+)\./))) slotOf[l] = Number(m[1]) - 1;
       else if ((m = c.match(/right after tile (\w)/)) && placed.has(m[1])) slotOf[l] = slotOf[m[1]] + 1;
       else if ((m = c.match(/right before tile (\w)/)) && placed.has(m[1])) slotOf[l] = slotOf[m[1]] - 1;
-      else if ((m = c.match(/is (\d+) slots after tile (\w)/)) && placed.has(m[2])) slotOf[l] = slotOf[m[2]] + Number(m[1]);
-      else if ((m = c.match(/is (\d+) slots before tile (\w)/)) && placed.has(m[2])) slotOf[l] = slotOf[m[2]] - Number(m[1]);
+      else if ((m = c.match(/is exactly (\d+) slots after tile (\w)/)) && placed.has(m[2])) slotOf[l] = slotOf[m[2]] + Number(m[1]);
+      else if ((m = c.match(/is exactly (\d+) slots before tile (\w)/)) && placed.has(m[2])) slotOf[l] = slotOf[m[2]] - Number(m[1]);
       else continue;
       placed.add(l); progress = true;
     }
@@ -183,37 +205,59 @@ game.task.board.slots = [...game.task.secret.trueSlots];
 for (let i = 0; i < 12; i++) lib.playBoard(game);
 check(game.task.pub.plays === 12 && !('playsLeft' in game.task.pub), 'no limit on playing the board');
 const lp = game.task.pub.lastPlay;
-check(lp && lp.melody.length === N && lp.melody.filter(m => m === content.FART).length === 1, 'played melody has the fart in the sabotaged slot');
+check(lp && lp.melody.length === N && lp.melody.filter(m => m === content.FART).length === 1 && lp.melody.filter(m => m === content.MOO).length === (sab.length > 1 ? 1 : 0) && lp.beats && lp.beats.length === N, 'played melody has the fart and the cow in the sabotaged slots, with the true lengths');
 const trueNotes = game.task.secret.notes.map(n => n[0]);
 check(lp.melody.filter((m, i) => m !== trueNotes[i]).length === sab.length, 'exactly the sabotaged tiles sound wrong');
 
-// No naming the carol until the board is right.
+// No naming the carol until every tile is placed and two-thirds stand in their true slots.
 {
   const ts = game.task.secret.trueSlots;
-  lib.updateBoard(game, { slots: new Array(ts.length).fill(null) });
+  const fixed = game.task.board.fixed;
+  const need = Math.ceil(ts.length * 2 / 3);
+  const onlyFixed = ts.map(l => fixed.includes(l) ? l : null);
+  lib.updateBoard(game, { slots: onlyFixed });
   let msg = ''; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { msg = e.message; }
-  check(/Place every tile first/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'an empty board cannot name the carol (no penalty)');
-  const wrong = [...ts]; [wrong[0], wrong[1]] = [wrong[1], wrong[0]];
+  check(/Place every tile first/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'a board with only the pre-placed tiles cannot name the carol (no penalty)');
+  // Reverse every movable tile: far fewer than two-thirds right.
+  const movable = ts.filter(l => !fixed.includes(l)); const rev = [...movable].reverse();
+  const wrong = ts.map(l => fixed.includes(l) ? l : rev.shift());
   lib.updateBoard(game, { slots: wrong });
+  const wrongRight = ts.filter((l, i) => wrong[i] === l).length;
+  check(wrongRight < need, `the reversed board has ${wrongRight} right, under the ${need} needed`);
   msg = ''; try { lib.submitAnswer(game, { answer: carolTitle }); } catch (e) { msg = e.message; }
-  check(/right place/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'a wrong board cannot name the carol (no penalty)');
-  check(new RegExp(`${ts.length - 2} of ${ts.length}`).test(msg) && game.task.pub.lastCheck.correct === ts.length - 2 && game.task.pub.lastCheck.n === 1, `the refusal says how many notes stand right (${ts.length - 2} of ${ts.length}), and every screen sees it`);
+  check(/Not enough notes/.test(msg) && game.task.status === 'active' && !game.task.penalty, 'a mostly wrong board cannot name the carol (no penalty)');
+  check(new RegExp(`${wrongRight} of ${ts.length} are, and you need ${need}`).test(msg) && game.task.pub.lastCheck.correct === wrongRight && game.task.pub.lastCheck.need === need && game.task.pub.lastCheck.n === 1, `the refusal says how many notes stand right and how many are needed (${wrongRight} of ${ts.length}, need ${need})`);
   check(!JSON.stringify(lib.redactState(game, null).task.pub.lastCheck).match(/[A-Z]"/), 'the check never says which notes are right');
+  // Two-thirds right is enough: swap the first and last movable tiles and the name goes through.
+  const nearly = [...ts]; const a = ts.indexOf(movable[0]), b = ts.indexOf(movable[movable.length - 1]); [nearly[a], nearly[b]] = [nearly[b], nearly[a]];
+  lib.updateBoard(game, { slots: nearly });
+  msg = ''; let rr; try { rr = lib.submitAnswer(game, { answer: 'zzz' }); } catch (e) { msg = e.message; }
+  check(!msg && rr && rr.solved === false && game.task.penalty === 15, 'with two tiles swapped the name is checked (and a wrong name costs 15 s)');
   // The host's phone sends its live board with the name: a stale sync can never refuse a right board.
   lib.updateBoard(game, { slots: wrong });
   msg = ''; try { lib.submitAnswer(game, { answer: 'zzz', slots: [...ts], locked: [ts[0]] }); } catch (e) { msg = e.message; }
-  check(!msg && game.task.penalty === 30 && JSON.stringify(game.task.board.slots) === JSON.stringify(ts) && game.task.board.locked[0] === ts[0], 'a board sent with the name replaces the synced one; the wrong name then costs 30 s and locks are kept');
+  check(!msg && game.task.penalty === 30 && JSON.stringify(game.task.board.slots) === JSON.stringify(ts) && game.task.board.locked.includes(ts[0]), 'a board sent with the name replaces the synced one; the wrong name then costs 15 s again');
   lib.updateBoard(game, { slots: wrong });
   msg = ''; try { lib.submitAnswer(game, { answer: 'zzz', slots: ['NOPE', ...ts.slice(1)] }); } catch (e) { msg = e.message; }
-  check(/right place/.test(msg) && game.task.penalty === 30, 'a board with an unknown label is ignored, and the stored wrong board is refused without penalty');
+  check(/Not enough notes/.test(msg) && game.task.penalty === 30, 'a board with an unknown label is ignored, and the stored wrong board is refused without penalty');
+  // Pre-placed tiles cannot be moved, by sync or with the name.
+  const moved = [...ts]; const f0 = ts.indexOf(fixed[0]), m0 = ts.indexOf(movable[0]); [moved[f0], moved[m0]] = [moved[m0], moved[f0]];
+  lib.updateBoard(game, { slots: moved, locked: [] });
+  check(game.task.board.slots[f0] === fixed[0] && game.task.board.locked.includes(fixed[0]), 'a sync that moves a pre-placed tile is corrected and the tile stays locked');
+  msg = ''; try { lib.submitAnswer(game, { answer: carolTitle, slots: moved }); } catch (e) { msg = e.message; }
+  check(/already in place/.test(msg) && game.task.status === 'active', 'a name sent with a moved pre-placed tile is refused');
   lib.updateBoard(game, { slots: [...ts] });
+  // Close counts: a distinctive word of the title is enough, a word two carols share is not.
+  const tmm = (gs, title) => lib.titleMatches(gs, { title, aliases: [] });
+  check(tmm('herald angels', 'Hark! The Herald Angels Sing') && tmm('noel', 'The First Noel') && tmm('wenceslaus', 'Good King Wenceslas') && tmm('silent nite', 'Silent Night') && tmm('merry christmas', 'We Wish You a Merry Christmas') && tmm('deck the hall', 'Deck the Halls'), 'fuzzy titles: distinctive words, misspellings and partial titles count');
+  check(!tmm('christmas', 'O Christmas Tree') && !tmm('baby shark', 'Jingle Bells') && !tmm('bells', 'Silent Night'), 'fuzzy titles: a word two carols share, or a wrong song, does not count');
 }
 // Wrong, then right.
 let r = lib.submitAnswer(game, { answer: 'Baby Shark' });
-check(r.solved === false && r.penalty === 30 && !('triesLeft' in game.task) && game.task.penalty === 60, 'carol: wrong guess costs 30 s, no try limit (60 s with the earlier one)');
+check(r.solved === false && r.penalty === 15 && !('triesLeft' in game.task) && game.task.penalty === 45, 'carol: wrong guess costs 15 s, no try limit (45 s with the earlier ones)');
 const startBefore = game.task.startedAt;
 r = lib.submitAnswer(game, { answer: 'Baby Shark Remix' });
-check(r.solved === false && game.task.penalty === 90 && startBefore - game.task.startedAt === 30000, 'the next wrong guess costs another 30 s');
+check(r.solved === false && game.task.penalty === 60 && startBefore - game.task.startedAt === 15000, 'the next wrong guess costs another 15 s');
 // Pause: nothing moves, nothing can be answered, and the clock picks up where it left off.
 {
   const D = game.task.duration;
@@ -236,7 +280,7 @@ game.task.startedAt = Date.now() - 60 * 1000; // pretend 60s elapsed (penalties 
 r = lib.submitAnswer(game, { answer: carolTitle });
 check(r.solved === true && game.task.status === 'result', 'right answer solves');
 check(game.task.result.solution.tampered === sab.length && !JSON.stringify(lib.redactState(game, innocent)).includes('"sabotaged"'), 'result says how many notes were tampered with, not which');
-check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length + 1 && game.tells[0].detail.padded.length === 1, 'carol tell counts sabotaged notes plus padded clues read');
+check(game.tells.length === 1 && game.tells[0].type === 'carol' && game.tells[0].strength === sab.length + 1 && game.tells[0].detail.padded.length === 1 && game.tells[0].detail.slots.length === sab.length && game.tells[0].detail.players === game.players.length, 'carol tell records sabotaged slots, the table size and padded clues read');
 check(game.task.result.teamPts >= 539 && game.task.result.teamPts <= 540 && game.task.result.molePts === 600 - game.task.result.teamPts, `a point a second, 60 s of 600: team ${game.task.result.teamPts} / mole ${game.task.result.molePts}`);
 check(game.pots.team + game.pots.mole === 600, 'pots total the clock (600) after one task');
 
@@ -262,73 +306,51 @@ check(game.task.type === 'reindeer', 'second task is reindeer');
 lib.beginTask(game);
 leakCheck('reindeer');
 {
-  let total = 0, plainShape = true, moleMenus = 0, moleBad = 0;
-  const seatR = game.players.find(p => p.id === mole).seat, tellDeer = game.task.secret.order[(seatR - 1) % 9];
-  check(game.task.secret.tellDeer === tellDeer, `the trace reindeer is the one standing in the Mole's seat number (#${seatR}: ${tellDeer})`);
+  // No menu this round: everyone, the Mole included, holds plain true facts. Two reindeer start in place.
+  const fx = game.task.pub.fixed;
+  check(fx.length === 2 && fx.every(f => game.task.secret.order[f.pos] === f.name) && game.task.board.slots.filter(Boolean).length === 2 && fx.every(f => game.task.board.slots[f.pos] === f.name && game.task.board.locked.includes(f.name) && game.task.board.fixed.includes(f.name)), 'two reindeer are pre-placed in their true spots, locked, on every screen');
+  let total = 0, plainShape = true;
   for (const p of game.players) {
     const clues = lib.redactState(game, p.id).you.task.clues;
     total += clues.length;
-    if (p.id !== mole && !clues.every(c => typeof c.text === 'string' && !c.options)) plainShape = false;
-    if (p.id === mole) for (const c of clues) {
-      if (!c.options) continue;
-      moleMenus++;
-      const ok = c.options.length === 2 && c.options.filter(o => o.kind === 'full').length === 1 && c.options.filter(o => o.kind === 'soft').length === 1
-        && c.options.find(o => o.kind === 'full').text === c.text && c.options.find(o => o.kind === 'soft').text.includes(tellDeer) && c.text.includes(tellDeer) && c.read === null;
-      if (!ok) moleBad++;
-    }
+    if (!clues.every(c => typeof c.text === 'string' && !c.options && c.read === undefined)) plainShape = false;
   }
-  check(total >= 10, `${total} facts dealt to 5 players (at least 2 each)`);
-  check(plainShape, 'innocents hold plain true facts with no menu');
-  check(moleBad === 0, `mole's ${moleMenus} menus each offer the full fact and one padded fact, both about ${tellDeer}`);
+  check(total >= 8, `${total} facts dealt to 5 players`);
+  check(plainShape && !('tellDeer' in game.task.secret), 'everyone holds plain true facts with no menu, the Mole included; no trace reindeer');
   check(!JSON.stringify(lib.redactState(game, null).task.pub).includes('fact'), 'nothing about the facts reaches the shared screen');
-  // The wording gives nothing away: dealt facts and padded facts draw on the same phrasings.
-  // Across a batch of fresh deals, innocents' facts use the padded vocabulary too.
-  {
-    const words = /\b(behind|half|spot|spots|apart|not)\b/;
-    let inn = 0, hit = 0;
-    for (let k = 0; k < 12; k++) {
-      const gk = lib.newGame({ id: 'hk', token: 't', name: 'K', joined: 0 }); for (let i = 0; i < 5; i++) lib.addBot(gk);
-      lib.startGame(gk, 'host'); lib.beginTasks(gk); gk.taskIdx = -1; gk.task = { status: 'result' }; gk.taskPlan = ['reindeer']; lib.nextTask(gk); lib.beginTask(gk);
-      gk.players.filter(p => p.id !== gk.mole).forEach(p => gk.task.perPlayer[p.id].clues.forEach(c => { inn++; if (words.test(c.text)) hit++; }));
-    }
-    check(hit / inn > 0.2, `innocents' facts use the padded vocabulary too (${hit} of ${inn} across 12 deals say behind/half/spot/apart/not)`);
-  }
-  check(moleMenus >= 1, `the Mole always holds at least one fact with a padded form (${moleMenus} here)`);
-  // Every padded fact is true: evaluate it against the real order.
   {
     const pos = {}; game.task.secret.order.forEach((n, i) => { pos[n] = i + 1; });
     const defs = game.task.secret.defsByText;
-    const softs = game.task.perPlayer[mole].clues.filter(c => c.options).map(c => c.options.find(o => o.kind === 'soft').text);
-    check(softs.every(tx => defs[tx] && lib.evalClue(defs[tx], pos)), `every padded fact is true against the real order (${softs.length} checked)`);
     const fulls = game.players.flatMap(p => game.task.perPlayer[p.id].clues.map(c => defs[c.text]));
-    check(fulls.every(Boolean) && lib.countSolutions(fulls, 2) === 1, 'every dealt fact has a definition and together they leave one lineup');
-    check(!JSON.stringify(lib.redactState(game, innocent)).includes('defsByText') && !JSON.stringify(lib.redactState(game, innocent)).includes('tellDeer'), 'fact definitions and the trace reindeer stay server-side');
+    check(fulls.every(d => d && lib.evalClue(d, pos)), 'every dealt fact has a definition and is true against the real order');
+    const withFixed = [...fulls, ...fx.map(f => ({ t: 'slot', a: f.name, k: f.pos + 1 }))];
+    check(lib.countSolutions(withFixed, 2) === 1, 'the facts plus the two pre-placed reindeer leave exactly one lineup');
+    check(!JSON.stringify(lib.redactState(game, innocent)).includes('defsByText'), 'fact definitions stay server-side');
   }
   expectThrow(() => lib.markRead(game, innocent, 0, 0), 'innocents cannot mark lines');
-  {
-    const mi = game.task.perPlayer[mole].clues.findIndex(c => c.options);
-    if (mi >= 0) {
-      const c = game.task.perPlayer[mole].clues[mi];
-      lib.markRead(game, mole, mi, c.options.findIndex(o => o.kind === 'soft'));
-      check(lib.redactState(game, mole).you.task.clues[mi].read != null, 'mole sees which line they marked');
-    }
-  }
-  lib.updateBoard(game, { order: ['Dasher', null, null, null, null, null, null, null, null] });
-  check(lib.redactState(game, null).task.board.order[0] === 'Dasher', 'board syncs to the tv view');
-  const wrong = [...game.task.secret.order].reverse();
+  expectThrow(() => lib.markRead(game, mole, 0, 0), 'the Mole has no lines to mark this round');
+  const movableIdx = [...Array(9).keys()].filter(i => !fx.some(f => f.pos === i));
+  const someFree = game.task.secret.order[movableIdx[0]];
+  lib.updateBoard(game, { slots: game.task.board.slots.map((n, i) => i === movableIdx[0] ? someFree : n), locked: [], bench: {} });
+  check(lib.redactState(game, null).task.board.slots[movableIdx[0]] === someFree && fx.every(f => lib.redactState(game, null).task.board.slots[f.pos] === f.name), 'board syncs to the tv view; the pre-placed reindeer stay put');
+  lib.updateBoard(game, { slots: new Array(9).fill(null), locked: [], bench: {} });
+  check(fx.every(f => game.task.board.slots[f.pos] === f.name && game.task.board.locked.includes(f.name)), 'a sync that clears the board cannot clear the pre-placed reindeer');
+  const freeNames = game.task.secret.order.filter((n, i) => movableIdx.includes(i)); const revNames = [...freeNames].reverse();
+  const wrong = game.task.secret.order.map((n, i) => movableIdx.includes(i) ? revNames.shift() : n);
   r = lib.submitAnswer(game, { order: wrong });
-  check(r.solved === false && r.correct === 1, 'reversed order is wrong: exactly the middle reindeer (1 of 9) is in the right spot');
-  const nearly = [...game.task.secret.order]; [nearly[0], nearly[1]] = [nearly[1], nearly[0]];
+  const expectRight = game.task.secret.order.filter((n, i) => wrong[i] === n).length;
+  check(r.solved === false && r.correct === expectRight && expectRight >= 2 && expectRight <= 3 && game.task.penalty === 15, `reversed around the pre-placed pair is wrong: ${expectRight} of 9 right, 15 s off`);
+  expectThrow(() => lib.submitAnswer(game, { order: [...game.task.secret.order].reverse() }), 'a lineup that moves a pre-placed reindeer is refused');
+  const nearly = [...game.task.secret.order]; [nearly[movableIdx[0]], nearly[movableIdx[1]]] = [nearly[movableIdx[1]], nearly[movableIdx[0]]];
   r = lib.submitAnswer(game, { order: nearly });
   check(r.correct === 7 && game.task.pub.lastCheck.correct === 7 && game.task.pub.lastCheck.n === 2, 'two swapped: 7 of 9 right, and the count is on the shared screen');
   check(!JSON.stringify(lib.redactState(game, null).task.pub.lastCheck).match(/Dasher|Dancer|Prancer|Vixen|Comet|Cupid|Donner|Blitzen|Rudolph/), 'the check never says which reindeer are right');
   game.task.startedAt = Date.now() - 600 * 1000; // 600 s of 900 -> team 300, mole 600
   r = lib.submitAnswer(game, { order: game.task.secret.order });
-  check(r.solved === true && game.task.duration === 900 && game.task.result.teamPts <= 300 && game.task.result.molePts >= 600, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts} of 900)`);
+  check(r.solved === true && game.task.duration === 900 && game.task.result.teamPts <= 300 && game.task.result.molePts >= 600, `slow solve pays the mole more (team ${game.task.result.teamPts} / mole ${game.task.result.molePts})`);
   {
-    const hadMenu = game.task.perPlayer[mole].clues.some(c => c.options);
     const tell = game.tells[1];
-    check(tell.type === 'reindeer' && (hadMenu ? (tell.strength === 1 && tell.detail.padded.length === 1 && tell.detail.padded[0].includes(tellDeer) && tell.detail.tellDeer === tellDeer && tell.detail.pos === game.task.secret.order.indexOf(tellDeer) + 1) : tell.strength === 0), hadMenu ? 'reindeer tell: one padded fact, quoted' : 'reindeer tell: nothing to pad this deal');
+    check(tell.type === 'reindeer' && tell.strength === 0 && tell.detail.noMenu === true && tell.detail.dealt === game.task.perPlayer[mole].clues.length, 'reindeer tell: no menu, strength 0, records how many true facts the Mole held');
   }
   check(!JSON.stringify(lib.redactState(game, innocent)).includes('"tells"') && !JSON.stringify(lib.redactState(game, null)).includes('"tells"'), 'tells hidden before game over');
 }
@@ -374,13 +396,13 @@ leakCheck('suspect');
   lib.markRead(game, mole, mi, oi);
   lib.updateBoard(game, { crossed: [tellIdx] });
   check(JSON.stringify(lib.redactState(game, innocent).task.board.crossed) === JSON.stringify([tellIdx]), 'crossed-off faces mirror to every screen');
-  // Wrong picks cost 30 s each and never end the task by themselves; running the clock out does.
+  // Wrong picks cost 15 s each and never end the task by themselves; running the clock out does.
   const wrongs = [...Array(10).keys()].filter(i => i !== culprit);
   const st = game.task.startedAt;
   r = lib.submitAnswer(game, { suspect: wrongs[0] });
-  check(r.solved === false && !r.failed && r.penalty === 30 && st - game.task.startedAt === 30000 && game.task.status === 'active', 'suspect: a wrong pick costs 30 s, task goes on');
+  check(r.solved === false && !r.failed && r.penalty === 15 && st - game.task.startedAt === 15000 && game.task.status === 'active', 'suspect: a wrong pick costs 30 s, task goes on');
   r = lib.submitAnswer(game, { suspect: wrongs[1] });
-  check(r.solved === false && !r.failed && game.task.penalty === 60 && game.task.status === 'active', 'suspect: a second wrong pick costs another 30 s, still no limit');
+  check(r.solved === false && !r.failed && game.task.penalty === 30 && game.task.status === 'active', 'suspect: a second wrong pick costs another 15 s, still no limit');
   game.task.startedAt = Date.now() - (game.task.duration - 10) * 1000; // 10 s left
   r = lib.submitAnswer(game, { suspect: wrongs[2] });
   check(r.failed === true && game.task.result.molePts === game.task.duration && game.task.result.teamPts === 0, `a wrong pick with under 30 s left runs the clock out: mole takes the whole clock (${game.task.duration})`);
@@ -437,7 +459,7 @@ leakCheck('telephone');
   check(tv2.task.pub.judging && tv2.task.pub.guess === 'Santa doing something' && tv2.task.pub.scene === game.task.secret.prompt, 'guess locked: prompt and guess shown side by side');
   const firstPrompt = game.task.secret.prompt, pen0 = game.task.penalty || 0;
   r = lib.telephoneJudge(game, false);
-  check(r.solved === false && r.round === 2 && game.task.penalty === pen0 + 30 && game.task.status === 'active', 'a miss costs 30 s and starts chain 2');
+  check(r.solved === false && r.round === 2 && game.task.penalty === pen0 + 15 && game.task.status === 'active', 'a miss costs 15 s and starts chain 2');
   check(game.task.pub.round === 2 && game.task.pub.stepIdx === 0 && game.task.pub.stepKind === 'draw' && !game.task.pub.guessing && !game.task.pub.judging, 'chain 2 starts from step 1');
   check(game.task.secret.prompt !== firstPrompt && game.task.secret.order[0] === [...game.players].sort((a, b) => a.seat - b.seat)[1].id, 'chain 2 has a new scene and starts with seat 2');
   const rv = lib.redactState(game, innocent).task.pub.reveals;
@@ -496,7 +518,7 @@ check(game.state.phase === 'gameOver' && game.outcome.winner === 'team' && game.
   const st = game.outcome.story, moleName = game.players.find(p => p.id === mole).name;
   check(st && st.headline === 'THE ELVES SAVE CHRISTMAS' && st.paras.length === 4, 'story: elves ending written at game over');
   check(st.paras.every(x => typeof x === 'string' && x.length > 40) && st.paras.join(' ').includes(moleName), 'story: names the Naughty Lister');
-  check(/accomplice from the cocoa line/.test(st.paras[2]), 'story: the finale says what became of the accomplice');
+  check(/accomplice from (the cocoa line|kitchen duty)/.test(st.paras[2]), 'story: the finale says what became of the accomplice');
   const { TOWNS } = await import('../api/mole/_story.js');
   check(TOWNS.some(t => st.paras[3].includes(t.name.split(',')[0])), 'story: the ending names a real town');
   check(/appealed \d+ times/.test(st.paras[1]) && /on The List every year since/.test(st.paras[1]), 'story: backstory with the appeal count');
@@ -520,7 +542,7 @@ check(finalTv.players.every(p => p.seat >= 1 && p.seat <= 5), 'seats 1-5 in view
   for (const p of others) lib.castVote(g3, p.id, inn.id); // 3 of 4 accuse an innocent
   lib.closeVote(g3); // the innocent never votes; host closes it
   check(g3.outcome.winner === 'mole' && /innocent/.test(g3.outcome.reason), 'most votes on an innocent: mole wins');
-  check(g3.outcome.story.headline === 'THE NAUGHTY LISTER GOT AWAY' && /marched .* to Santa's office/.test(g3.outcome.story.paras[0]), 'story: wrong accusation ending names who was marched in');
+  check(g3.outcome.story.headline === 'THE NAUGHTY LISTER GOT AWAY' && /marched .* to (Santa's office|the kitchen)/.test(g3.outcome.story.paras[0]), 'story: wrong accusation ending names who was marched in');
 
   const g4 = lib.newGame({ id: 'h4', token: 't', name: 'H', joined: 0 });
   lib.addPlayer(g4, 'A'); lib.addPlayer(g4, 'B'); lib.addPlayer(g4, 'C');
@@ -574,7 +596,7 @@ console.log('\n== Bot play-through ==');
   check((gb.chat || []).length === 4, 'each bot said its notes are in');
   check(!gb.task.pub.cluesOpen, 'clues still closed');
   lib.submitNotes(gb, h.id, {});
-  check(gb.task.pub.cluesOpen && gb.task.pub.tray.length === gb.task.pub.total, 'host submits, tiles come out');
+  check(gb.task.pub.cluesOpen && gb.task.pub.tray.length === gb.task.pub.slots, 'host submits, tiles come out (pre-placed ones included)');
   const chatBefore = (gb.chat || []).length;
   tick(60 * 1000);
   const botClueCount = gb.players.filter(p => p.bot).reduce((n, p) => n + gb.task.perPlayer[p.id].clues.length, 0);

@@ -17,7 +17,7 @@ and chooses what to show or say. Nobody can see what anyone else's phone says.
 
 - Every task has a time limit and is worth **a point a second**: a six-minute task is worth 360.
 - Every second the group uses goes to the **Naughty pot**; every second left when they solve it goes to the **Elf pot**. Fail, and the Naughty Lister takes the whole clock.
-- Every task has unlimited guesses, but each wrong answer costs 30 seconds of clock. The clock is the only limit: enough wrong answers run it out.
+- Every task has unlimited guesses, but each wrong answer costs 15 seconds of clock. The clock is the only limit: enough wrong answers run it out.
 - Solve it fast and most of the points go to the **Elf pot**. Solve it slowly
   and most of it goes to the **Naughty pot**. The split is linear: finishing at
   exactly half time is 50/50, so under half time the team is winning that task.
@@ -53,18 +53,21 @@ The Naughty Lister votes too and can push the room toward a wrong accusation.
 ## Tasks
 
 ### 1. Name That Carol (10 minutes)
-Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes and dealt three to a phone. A note card shows only its length, as a bar. Elves submit. The Naughty Lister chooses, per note, the true note or a sabotage (wrong pitch, or the fart); a sabotaged note also comes with a false clue.
+Nobody at the table has headphones, so nobody can hear their own notes. A carol is chopped into single notes. About a fifth of them (at least two) start on the board, locked in their true slots and marked with a pin: nobody holds them and nobody reads a clue for them. The rest are dealt round the table in seat order (slot 1 to seat #1, slot 2 to seat #2, and round again), so with six players everyone holds two or three. A note card shows only its length, as a bar. Elves submit. The Naughty Lister chooses, per note, the true note or a sound in its place: a fart, a cow or a sheep. There are no wrong pitches. The clue stays true either way.
 
 When the last note is in, the shared screen shows the empty slot strip (every slot the same width; slot lengths are never shown) and a workbench of anonymous lettered tiles, each as wide as its note. Anyone can tap a tile to hear it. Each player's phone shows a private clue for each of their own notes: "Tile K comes right after tile B", "Tile F is the very first note". Clues are read aloud, never shown on the shared screen. Every dealt clue is true, and the set always resolves by chaining from a few anchors (no chain deeper than three links, at most two clues hang off a tile). The Naughty Lister alone sees a menu per clue: the full line plus two padded ones that are true but say less ("Tile K comes right after tile B" → "Tile K comes somewhere after tile B" or "Tile K is within 2 slots of tile B"; an anchor becomes "somewhere in the first half" or "somewhere before tile R"), and taps the line they read. Nothing the Naughty Lister can read is false, so clues never contradict each other; a padded clue just leaves the board under-determined, which costs the table time and board checks.
 
-The host drags tiles freely around the workbench to sort them and into the slots to build the melody (every screen mirrors the host's board), and can play what is on the board as often as they like (the TV plays the sound, the host's phone only when no TV is watching). The host can lock a placed tile (green padlock) so it cannot be dragged or bumped, and unlock it again; locks are shared to every screen. The carol cannot be named until every tile sits in its true slot (the server checks the board the host's phone sends with the name; a wrong board is refused with a count of how many notes stand in the right slot, shown on every screen, and without penalty). Then naming the carol solves the task; wrong names cost 30 seconds each. The result says how many notes were tampered with, never which, and shows the final board against the true order: green where a tile stood right, red with the right tile named where it did not.
+The host drags tiles freely around the workbench to sort them and into the slots to build the melody (every screen mirrors the host's board), and can play what is on the board as often as they like (the TV plays the sound, the host's phone only when no TV is watching). The host can lock a placed tile (green padlock) so it cannot be dragged or bumped, and unlock it again; locks are shared to every screen. The carol cannot be named until every tile is placed and at least two-thirds of them sit in their true slots (the server checks the board the host's phone sends with the name; a board below that is refused with a count of how many notes stand in the right slot, shown on every screen, and without penalty). Then naming the carol solves the task; wrong names cost 15 seconds each. The result says how many notes were tampered with, never which, and shows the final board against the true order: green where a tile stood right, red with the right tile named where it did not.
 
 ### 2. Reindeer Lineup (15 minutes)
 Nine reindeer stand in a secret order. Each player's phone holds true facts
 about the order ("Comet is directly in front of Vixen", "Dasher is in an even
-position"). Facts are read aloud; nothing is submitted and nothing is shown on
-the shared screen. The host arranges the reindeer (the same drag workbench and
-slots as the carol) and submits; a wrong lineup costs 30 seconds and every
+position"). Two reindeer start the round already in their harness slots, locked
+and pinned. Facts are read aloud; nothing is submitted and nothing is shown on
+the shared screen. There is no menu for the Naughty Lister this round: every
+fact is true and everyone holds the same kind. Whatever the Naughty Lister does
+with theirs, they do out loud. The host arranges the reindeer (the same drag workbench and
+slots as the carol) and submits; a wrong lineup costs 15 seconds and every
 screen then shows how many reindeer stood in the right spot (never which). The
 puzzle is generated fresh each game and checked to have exactly one solution
 with every full fact on the table.
@@ -95,7 +98,7 @@ someone who is holding a bell", "The suspect wears round glasses or wears
 square glasses". Each statement rules out between one and six faces; all of
 them together leave exactly one. The host can cross faces off on the shared
 screen as the table eliminates them, then accuses one. A wrong accusation
-costs 30 seconds.
+costs 15 seconds.
 
 Naughty Lister menu: for each statement the Naughty Lister may read a padded line instead, a true
 statement that rules out strictly fewer faces (a subset of what the full line
@@ -109,8 +112,9 @@ and so on, one step per player with a short per-step clock. The shared screen
 shows only what comes out the other end. The table agrees on a guess, the host
 types it in, the original scene appears beside it, and the host rules on
 whether it counts (so "Santa in the chimney" is the host's call, not a string
-match). A miss costs 30 seconds, shows the whole chain with names, and a new
-scene starts with the next seat in line. The round goes on until a guess lands
+match). A miss costs 15 seconds, shows the whole chain with names, and a new
+scene (two words at most: "Melting snowman", "Reindeer yoga") starts with the
+next seat in line. The round goes on until a guess lands
 or the clock runs out. Only the latest missed chain keeps its drawings on the
 shared screen; older ones keep their words.
 
@@ -121,8 +125,8 @@ shown with names, so a crude sabotage is remembered.
 ## The tells
 Like the TV show, every sabotage leaves a small trace that points at the Naughty Lister. Nothing points at a Naughty Lister who plays clean. Each player has a seat number (join order), shown next to their name everywhere, so the numeric tells can be read.
 
-- **Carol:** sabotaged tiles are labelled with the letters of the Naughty Lister's first name, in order. Honest tiles never use those letters. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
-- **Reindeer:** the Naughty Lister can pad only facts about the reindeer that stands in the Naughty Lister's seat number, and the padded line still names it. Solve the lineup, note which reindeer every padded fact was about, and read its position off the harness. Read every fact in full and there is no trace.
+- **Carol:** notes are dealt round the table in seat order, so a sabotaged tile's true slot number, counted round the table, lands on the seat that held it (slot 14 at a table of six is seat #2). Tile letters are random. A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.
+- **Reindeer:** no digital trace. The Naughty Lister holds true facts and no menu; anything misleading is said out loud, and the finale says so.
 - **Suspect:** the Naughty Lister's padded lines lean on the suspect whose line number matches the Naughty Lister's seat number ("has the same scarf as suspect #3"), and that suspect is never the thief. Read every statement in full and there is no trace.
 - **Telephone:** when the Naughty Lister describes, they are offered three ready-made decoys, each beginning with a word that starts with the Naughty Lister's initial. Drawing leaves no trace.
 
@@ -146,7 +150,7 @@ source can be added later the same way Feud and Memory Match do it.
 
 ## The story
 
-The toys were stolen from Workshop Door Four by someone with a key, and only Elves have keys. The briefing is shown on every screen in the role phase (`BRIEFING` in `_story.js`). At game start the engine picks, per room, a real Scandinavian town, an offence, an appeals official, a reason, a punishment and where the toys turn up (`pickStory`). When the vote closes, `ending()` writes the finale from those picks and the Naughty Lister's real name: the Elves save Christmas (and the town is fine), or the Naughty Lister gets away and the town's Christmas is ruined in a town-specific way. Both endings include the backstory of how that player got on The List. The ending lives in `outcome.story`, so it is only ever sent once the game is over.
+There are two stories, picked in the lobby (`STORIES` in `_story.js`; story 2 is the default). Story 1, The Stolen Toys: the toys were stolen from Workshop Door Four by someone with a key. Story 2, The Eggnog Incident (`_story2.js`): Santa was put to sleep with spiked eggnog and the Elves must fly the sleigh themselves; the music box, the nameplates, the kitchen line and Santa talking in his sleep stand in for the four jobs. Each story has its own briefing, chapters, aftermaths, vote scene and endings; towns, offences and punishments are shared. The briefing is shown on every screen in the role phase. At game start the engine picks, per room, a real Scandinavian town, an offence, an appeals official, a reason, a punishment and where the toys turn up (`pickStory`). When the vote closes, `ending()` writes the finale from those picks and the Naughty Lister's real name: the Elves save Christmas (and the town is fine), or the Naughty Lister gets away and the town's Christmas is ruined in a town-specific way. Both endings include the backstory of how that player got on The List. The ending lives in `outcome.story`, so it is only ever sent once the game is over.
 
 Between jobs the story continues: `CHAPTERS[type]` gives each task a timed scene shown above its brief, and a `solved` or `failed` aftermath line shown on its result screen; `VOTE_CHAPTER` opens the final vote. They travel with the task view (`task.chapter`) and as `chapter` in the accuse phase.
 

@@ -3,10 +3,10 @@
 // who the Naughty Lister is, which pieces belong to whom, and the answers.
 
 import { createClient } from '@supabase/supabase-js';
-import { pickStory, ending as storyEnding, BRIEFING, CHAPTERS, VOTE_CHAPTER } from './_story.js';
+import { pickStory, ending as storyEnding, storyFor, STORY_LIST, DEFAULT_STORY } from './_story.js';
 import crypto from 'crypto';
 import {
-  TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, FART, REINDEER,
+  TASK_PLAN, TASK_META, CAROLS, MAX_CAROL_NOTES, NOTES_PER_PLAYER, FART, SABOTAGE_SOUNDS, REINDEER,
   TELEPHONE_PROMPTS, TELEPHONE_DRAW_SECONDS, TELEPHONE_TEXT_SECONDS, SUSPECT_ATTRS, ADJECTIVES
 } from './_content.js';
 import { BOT_NAMES, planTaskBots, planBotClueReading, planBotVotes, runBots } from './_bots.js';
@@ -131,17 +131,36 @@ function levenshtein(a, b) {
   }
   return v1[b.length];
 }
+const TITLE_STOP = new Set(['the', 'a', 'an', 'o', 'oh', 'ye', 'all', 'to', 'and', 'of', 'you', 'we', 'is', 'in', 'on']);
+function titleWords(t) { return stripLead(normalize(t)).split(/\s+/).filter(w => w.length >= 3 && !TITLE_STOP.has(w)); }
+const wordClose = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && levenshtein(a, b) <= 1) || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+// How well a guess fits one carol: a point for each real word of the title it mentions, two for a
+// word no other carol in the book uses (jingle, herald, noel, wenceslas, halls...).
+function titleScore(gw, carol, others) {
+  const mine = new Set([carol.title, ...(carol.aliases || [])].flatMap(titleWords));
+  const elsewhere = new Set(others.flatMap(c => [c.title, ...(c.aliases || [])]).flatMap(titleWords));
+  let score = 0;
+  for (const w of mine) if (gw.some(x => wordClose(x, w))) score += elsewhere.has(w) ? 1 : 2;
+  return score;
+}
+// Close counts. The exact title or a near-miss of it, or any guess that fits this carol better than
+// every other carol in the book: one distinctive word is enough ("herald", "noel", "jingle"), and
+// "merry christmas" is We Wish You a Merry Christmas, but "christmas" alone fits two carols and fails.
 export function titleMatches(guess, carol) {
   const g = stripLead(normalize(guess));
   if (!g || g.length < 3) return false;
   const cands = [carol.title, ...(carol.aliases || [])].map(t => stripLead(normalize(t)));
   for (const c of cands) {
     if (c === g) return true;
-    if (g.length >= 5 && c.length >= 5 && (c.includes(g) || g.includes(c))) return true;
     const d = levenshtein(g, c);
-    if (Math.max(g.length, c.length) >= 5 && d / Math.max(g.length, c.length) <= 0.25) return true;
+    if (Math.max(g.length, c.length) >= 5 && d / Math.max(g.length, c.length) <= 0.3) return true;
   }
-  return false;
+  const gw = g.split(/\s+/).filter(Boolean);
+  const others = CAROLS.filter(c => c.title !== carol.title);
+  const mine = titleScore(gw, carol, others);
+  if (mine < 1) return false;
+  const best = Math.max(0, ...others.map(o => titleScore(gw, o, CAROLS.filter(c => c.title !== o.title))));
+  return mine > best;
 }
 
 // ============ Game lifecycle ============
@@ -202,7 +221,7 @@ export function removeBot(game) {
 
 // moleMode (host's choice in the lobby, only offered when bots are present):
 // 'random' (default), 'host' (the host is the Naughty Lister), 'bot' (a bot is the Naughty Lister).
-export function startGame(game, moleMode) {
+export function startGame(game, moleMode, storyId) {
   if (game.status !== 'lobby') throw new Error('Already started');
   if (game.players.length < MIN_PLAYERS) throw new Error(`Need at least ${MIN_PLAYERS} players`);
   let pool = game.players;
@@ -211,7 +230,7 @@ export function startGame(game, moleMode) {
   game.mole = pick(pool).id;
   game.players.forEach((p, i) => { p.seat = i + 1; }); // join order; shown next to every name
   game.tells = [];
-  game.story = pickStory(Math.random); // which town, which offence: the ending is written when the vote closes
+  game.story = pickStory(Math.random, storyId); // which story, which town, which offence: the ending is written when the vote closes
   game.status = 'playing';
   game.state = { phase: 'role' };
   pushLog(game, `Game started with ${game.players.length} players. Someone is the Naughty Lister.`);
@@ -346,6 +365,8 @@ function solutionFor(t) {
 }
 
 // ============ Task: Name That Carol ============
+// Two-thirds of the tiles in their true slots, plus the right name, solves the carol.
+export const CAROL_RIGHT_SHARE = 2 / 3;
 // Nobody at the table has headphones, so nobody can hear their own notes. The
 // puzzle is the clue list: every note comes with a clue to where it goes, the
 // clues only appear once every note is in, and the melody can only be heard
@@ -353,8 +374,9 @@ function solutionFor(t) {
 // AND a clue that claims another tile's slot.
 const MOLE_NOTE_OPTIONS = [
   { id: 'true', label: 'True note' },
-  { id: 'off', label: 'Wrong note' },
-  { id: 'fart', label: 'Fart' }
+  { id: 'fart', label: 'Fart' },
+  { id: 'moo', label: 'Cow' },
+  { id: 'baa', label: 'Sheep' }
 ];
 
 function buildCarol(game, task) {
@@ -364,22 +386,40 @@ function buildCarol(game, task) {
   if (carol.repeats && notes.length < NOTES_PER_PLAYER * n) notes = notes.concat(notes);
   notes = notes.slice(0, Math.min(MAX_CAROL_NOTES, Math.max(NOTES_PER_PLAYER * n, 12)));
   const N = notes.length;
-  const order = shuffle(game.players.map(p => p.id));
-  const positions = shuffle([...Array(N).keys()]);
+  // The deal goes round the table in seat order: slot 1 to seat #1, slot 2 to seat #2, and round
+  // again. That is the round's quiet tell: a sabotaged tile's slot number, counted round the table,
+  // lands on the seat that held it. Nobody is told.
+  const bySeat = [...game.players].sort((a, b) => (a.seat || 0) - (b.seat || 0));
   const dealt = {}; game.players.forEach(p => { dealt[p.id] = []; });
-  positions.forEach((pos, i) => dealt[order[i % n]].push(pos));
+  for (let pos = 0; pos < N; pos++) dealt[bySeat[pos % n].id].push(pos);
+  // About a fifth of the tiles start on the board, locked in their true slots. They come out of the
+  // fullest hands, so nobody is left with fewer than two notes where that can be helped.
+  const wantFixed = Math.max(2, Math.round(N * 0.2));
+  const fixed = [];
+  for (let k = 0; k < wantFixed; k++) {
+    const donors = bySeat.filter(p => dealt[p.id].length >= 3);
+    const pool = donors.length ? donors : bySeat.filter(p => dealt[p.id].length >= 2);
+    if (!pool.length) break;
+    const donor = pick(pool);
+    const pos = pick(dealt[donor.id]);
+    dealt[donor.id] = dealt[donor.id].filter(x => x !== pos);
+    fixed.push(pos);
+  }
+  fixed.sort((a, b) => a - b);
 
-  task.secret = { title: carol.title, aliases: carol.aliases, notes, beats: notes.map(x => x[1]), deal: {}, tiles: null, trueSlots: null, sabotaged: [] };
+  task.secret = { title: carol.title, aliases: carol.aliases, notes, beats: notes.map(x => x[1]), deal: {}, tiles: null, trueSlots: null, sabotaged: [], fixedSlots: fixed };
   // Slot lengths stay secret: the strip gives away nothing about which note goes where.
   task.pub = {
-    total: N,
+    total: N - fixed.length,
+    slots: N,
+    fixedSlots: [...fixed],
     submittedCount: 0,
     cluesOpen: false,
     tray: [],
     plays: 0,
     lastPlay: null
   };
-  task.board = { slots: new Array(N).fill(null) };
+  task.board = { slots: new Array(N).fill(null), locked: [], fixed: [] };
   game.players.forEach(p => {
     const mine = dealt[p.id].sort((a, b) => a - b);
     task.secret.deal[p.id] = mine.map((pos, i) => ({ n: i + 1, pos, midi: notes[pos][0], beats: notes[pos][1], choice: null }));
@@ -390,11 +430,6 @@ function buildCarol(game, task) {
   });
 }
 
-function offPitch(midi) {
-  const d = pick([3, 4, 5]) * (Math.random() < 0.5 ? 1 : -1);
-  return midi + d;
-}
-
 export function submitNote(game, playerId, n, choice) {
   const t = requireActive(game, 'carol');
   const sec = t.secret.deal[playerId];
@@ -402,7 +437,7 @@ export function submitNote(game, playerId, n, choice) {
   if (!s) throw new Error('That note is not yours');
   if (s.choice) throw new Error('Already submitted');
   let c = 'true';
-  if (isMole(game, playerId) && (choice === 'off' || choice === 'fart')) c = choice;
+  if (isMole(game, playerId) && choice in SABOTAGE_SOUNDS) c = choice;
   s.choice = c;
   t.perPlayer[playerId].notes.find(x => x.n === s.n).submitted = true;
   t.pub.submittedCount += 1;
@@ -410,7 +445,7 @@ export function submitNote(game, playerId, n, choice) {
   return { ok: true };
 }
 
-// One tap submits all of a player's notes. choices: { "1": "true"|"off"|"fart", ... } (Naughty Lister only; ignored for others)
+// One tap submits all of a player's notes. choices: { "1": "true"|"fart"|"moo"|"baa", ... } (Naughty Lister only; ignored for others)
 export function submitNotes(game, playerId, choices) {
   const t = requireActive(game, 'carol');
   const sec = t.secret.deal[playerId] || [];
@@ -418,34 +453,34 @@ export function submitNotes(game, playerId, choices) {
   return { ok: true };
 }
 
-function nameLetters(name) {
-  const out = [];
-  for (const ch of (name || '').toUpperCase()) if (/[A-Z]/.test(ch) && !out.includes(ch)) out.push(ch);
-  return out.slice(0, 3);
-}
-
 function openClues(game, t) {
-  const N = t.pub.total;
-  const moleP = playerById(game, game.mole);
-  const letters = nameLetters(moleP ? moleP.name : '');
-  const free = shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(l => !letters.includes(l)));
+  const N = t.secret.notes.length;
+  const free = shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
   const tiles = {};
   const trueSlots = new Array(N).fill(null);
-  let k = 0;
   for (const p of game.players) {
     for (const s of t.secret.deal[p.id]) {
       const sab = s.choice !== 'true';
-      // Tell: sabotaged tiles are labelled with the letters of the Naughty Lister's name, in order.
-      const label = (p.id === game.mole && sab && k < letters.length) ? letters[k++] : free.pop();
-      const midi = s.choice === 'fart' ? FART : s.choice === 'off' ? offPitch(s.midi) : s.midi;
+      const label = free.pop();
+      const midi = sab ? SABOTAGE_SOUNDS[s.choice] : s.midi;
       tiles[label] = { slot: s.pos, midi, beats: s.beats, pid: p.id, sab };
       trueSlots[s.pos] = label;
       if (sab) t.secret.sabotaged.push(label);
     }
   }
+  // Fixed tiles: nobody holds them; they start on the board, locked, in their true slots.
+  const fixedLabels = [];
+  for (const pos of t.secret.fixedSlots || []) {
+    const label = free.pop();
+    tiles[label] = { slot: pos, midi: t.secret.notes[pos][0], beats: t.secret.notes[pos][1], pid: null, sab: false, fixed: true };
+    trueSlots[pos] = label;
+    fixedLabels.push(label);
+  }
   t.secret.tiles = tiles;
   t.secret.trueSlots = trueSlots;
-  const structured = carolClues(trueSlots);
+  const slots = new Array(N).fill(null); fixedLabels.forEach(l => { slots[tiles[l].slot] = l; });
+  t.board = { slots, locked: [...fixedLabels], fixed: [...fixedLabels], bench: {} };
+  const structured = carolClues(trueSlots, fixedLabels);
   const clues = {}; for (const [l, c] of Object.entries(structured)) clues[l] = carolClueText(l, c);
   t.secret.clues = clues;
   t.secret.clueDefs = structured;
@@ -473,16 +508,16 @@ function openClues(game, t) {
 
 function slotWord(i) { return `slot ${i + 1}`; }
 function offsetText(l, ref, d) {
-  if (d === 1) return `Tile ${l} comes right after tile ${ref}.`;
-  if (d === -1) return `Tile ${l} comes right before tile ${ref}.`;
-  if (d > 1) return `Tile ${l} is ${d} slots after tile ${ref}.`;
-  return `Tile ${l} is ${-d} slots before tile ${ref}.`;
+  if (d === 1) return `Tile ${l} comes right after tile ${ref}: ${ref} then ${l}, side by side.`;
+  if (d === -1) return `Tile ${l} comes right before tile ${ref}: ${l} then ${ref}, side by side.`;
+  if (d > 1) return `Tile ${l} is exactly ${d} slots after tile ${ref}. (If ${ref} sits at 4, ${l} sits at ${4 + d}.)`;
+  return `Tile ${l} is exactly ${-d} slots before tile ${ref}. (If ${ref} sits at 9, ${l} sits at ${9 + d}.)`;
 }
 // A clue is {kind:'first'|'last'|'slot'|'offset', slot?, ref?, d?}; these turn one into words and into the slot it implies.
 export function carolClueText(l, c) {
-  if (c.kind === 'first') return `Tile ${l} is the very first note.`;
-  if (c.kind === 'last') return `Tile ${l} is the last note.`;
-  if (c.kind === 'slot') return `Tile ${l} is in ${slotWord(c.slot)}.`;
+  if (c.kind === 'first') return `Tile ${l} is the very first note: slot 1.`;
+  if (c.kind === 'last') return `Tile ${l} is the last note: the final slot.`;
+  if (c.kind === 'slot') return `Tile ${l} goes in ${slotWord(c.slot)}.`;
   return offsetText(l, c.ref, c.d);
 }
 export function carolClueSlot(c, slotOf, N) {
@@ -517,12 +552,14 @@ export function softCarolClues(label, c, trueSlots, want = 2) {
 // One clue per tile. A few anchors name a slot outright; every other tile is
 // placed relative to a tile that can already be placed, so the honest set
 // always resolves, one link at a time.
-function carolClues(trueSlots) {
+function carolClues(trueSlots, fixedLabels = []) {
   const N = trueSlots.length;
   const slotOf = {}; trueSlots.forEach((l, i) => { slotOf[l] = i; });
   const first = trueSlots[0], last = trueSlots[N - 1];
-  const middle = shuffle(trueSlots.slice(1, N - 1));
-  const anchors = [first, last, ...middle.slice(0, Math.max(1, Math.round(N / 6)))];
+  const fixedSet = new Set(fixedLabels);
+  const middle = shuffle(trueSlots.slice(1, N - 1).filter(l => !fixedSet.has(l)));
+  // Fixed tiles are anchors too (they are already on the board), so dealt clues can hang off them.
+  const anchors = [...new Set([first, last, ...fixedLabels, ...middle.slice(0, Math.max(1, Math.round(N / 8)))])];
   const clues = {};
   const resolved = [];
   for (const a of anchors) {
@@ -546,6 +583,7 @@ function carolClues(trueSlots) {
     clues[l] = { kind: 'offset', ref, d: s - slotOf[ref] };
     resolved.push(l);
   }
+  for (const f of fixedLabels) delete clues[f]; // nobody holds a fixed tile, so nobody reads a clue for it
   return clues;
 }
 
@@ -717,56 +755,29 @@ export function generateReindeerPuzzle(playerCount) {
 
 
 function buildReindeer(game, task) {
-  const seat = (playerById(game, game.mole) || {}).seat || 1;
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const puzzle = generateReindeerPuzzle(game.players.length);
-    const tellDeer = puzzle.order[(seat - 1) % 9]; // the reindeer standing in the Naughty Lister's seat number
-    const clues = puzzle.clues.map(worded);
-    // A fact can be padded only if it is about the tell reindeer and the padded line still names it.
-    const padFor = (c) => {
-      const p = softenClue(c);
-      return p && [p.a, p.b].includes(tellDeer) && [c.a, c.b].includes(tellDeer) ? worded(p) : null;
-    };
-    const paddable = clues.map((c, i) => padFor(c) ? i : -1).filter(i => i >= 0);
-    if (!paddable.length) continue;
-    // Deal round-robin; make sure the Naughty Lister's hand holds at least one paddable fact.
-    let order = shuffle(game.players.map(p => p.id));
-    let mi = order.indexOf(game.mole);
-    let ok = false;
-    for (let tries = 0; tries < 40 && !ok; tries++) {
-      ok = paddable.some(i => i % order.length === mi);
-      if (!ok) { order = shuffle(order); mi = order.indexOf(game.mole); }
-    }
-    if (!ok) {
-      // Swap one paddable fact into a Naughty Lister slot.
-      const from = paddable[0];
-      const to = clues.findIndex((_, i) => i % order.length === mi);
-      if (to < 0) continue;
-      [clues[from], clues[to]] = [clues[to], clues[from]];
-    }
-    task.secret = { order: puzzle.order, tellDeer, defsByText: {} };
-    task.pub = { names: [...REINDEER] };
-    task.board = { order: new Array(9).fill(null) };
-    game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
-    clues.forEach((c, i) => {
-      const pid = order[i % order.length];
-      const clue = { text: clueText(c) };
-      task.secret.defsByText[clue.text] = c;
-      if (pid === game.mole) {
-        const soft = padFor(c);
-        if (soft) {
-          const st = clueText(soft);
-          task.secret.defsByText[st] = soft;
-          clue.options = [{ text: clue.text, kind: 'full' }, { text: st, kind: 'soft' }];
-          clue.read = null;
-        }
-      }
-      task.perPlayer[pid].clues.push(clue);
-    });
-    return;
-  }
-  throw new Error('Could not deal a reindeer puzzle');
+  // No menu this round: every fact is dealt in full to everyone, the Naughty Lister included.
+  // Whatever they do with it, they do out loud. Two reindeer start the round already in place.
+  const puzzle = generateReindeerPuzzle(game.players.length);
+  const clues = puzzle.clues.map(worded);
+  const order = shuffle(game.players.map(p => p.id));
+  const fixedPos = shuffle([...Array(9).keys()]).slice(0, REINDEER_FIXED).sort((a, b) => a - b);
+  const slots = new Array(9).fill(null);
+  fixedPos.forEach(i => { slots[i] = puzzle.order[i]; });
+  const fixedNames = fixedPos.map(i => puzzle.order[i]);
+  task.secret = { order: puzzle.order, defsByText: {} };
+  task.pub = { names: [...REINDEER], fixed: fixedPos.map(i => ({ pos: i, name: puzzle.order[i] })) };
+  task.board = { slots, locked: [...fixedNames], fixed: [...fixedNames], bench: {} };
+  game.players.forEach(p => { task.perPlayer[p.id] = { clues: [] }; });
+  // A fact that only restates a fixed reindeer's spot is dropped: the board already says it.
+  const kept = clues.filter(c => !(['slot', 'front', 'back'].includes(c.t) && fixedNames.includes(c.a)));
+  kept.forEach((c, i) => {
+    const pid = order[i % order.length];
+    const clue = { text: clueText(c) };
+    task.secret.defsByText[clue.text] = c;
+    task.perPlayer[pid].clues.push(clue);
+  });
 }
+export const REINDEER_FIXED = 2;
 
 // A padded fact is implied by the full one, so it is always true, and it is worded from the
 // same phrasings every dealt fact uses. The only trace it leaves is which reindeer it is about.
@@ -1033,7 +1044,7 @@ export function telephoneJudge(game, correct) {
   const t = requireActive(game, 'telephone');
   if (!t.pub.judging) throw new Error('Nothing to rule on');
   if (correct) { finishTask(game, true, solutionFor(t)); return { ok: true, solved: true }; }
-  // A miss: the whole chain comes out with names, the clock loses 30 seconds, and a new scene
+  // A miss: the whole chain comes out with names, the clock loses 15 seconds, and a new scene
   // goes down the line from the next seat. Only the latest missed chain keeps its drawings
   // in the shared state; older ones keep their words, so polling stays light.
   const steps = t.secret.chain.map(st => ({ name: st.name || '?', kind: st.kind, content: st.content, skipped: !!st.skipped }));
@@ -1146,14 +1157,15 @@ function recordTell(game, t) {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const padded = clues.filter(c => c.options && c.read != null && c.options[c.read].kind === 'soft').map(c => c.options[c.read].text);
     rec.strength = t.secret.sabotaged.length + padded.length;
-    rec.detail = { tiles: [...t.secret.sabotaged], letters: nameLetters(mole ? mole.name : ''), padded, unmarked: clues.filter(c => c.options && c.read == null).length };
+    const slotsOf = t.secret.sabotaged.map(l => (t.secret.tiles[l] || {}).slot + 1);
+    rec.detail = { tiles: [...t.secret.sabotaged], slots: slotsOf, players: game.players.length, padded, unmarked: clues.filter(c => c.options && c.read == null).length };
   } else if (t.type === 'reindeer') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const padded = clues.filter(c => c.options && c.read != null && c.options[c.read].kind === 'soft').map(c => c.options[c.read].text);
     const unmarked = clues.filter(c => c.options && c.read == null).length;
     rec.strength = padded.length;
     const pos = (t.secret.order || []).indexOf(t.secret.tellDeer) + 1;
-    rec.detail = { padded, unmarked, dealt: clues.length, seat, tellDeer: t.secret.tellDeer || null, pos };
+    rec.detail = { padded, unmarked, dealt: clues.length, seat, tellDeer: t.secret.tellDeer || null, pos, noMenu: !clues.some(c => c.options) };
   } else if (t.type === 'suspect') {
     const clues = (t.perPlayer[game.mole] || {}).clues || [];
     const padded = [], unmarked = [];
@@ -1194,10 +1206,20 @@ function tellLines(game) {
       if (nS) parts.push(`sabotaged ${nS} note${nS > 1 ? 's' : ''} (tile${nS > 1 ? 's' : ''} ${d.tiles.join(', ')})`);
       if (nL) parts.push(`read ${nL} padded clue${nL > 1 ? 's' : ''} aloud, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}`);
       what = parts.length ? `The Naughty Lister ${parts.join(' and ')}.` : (d.unmarked ? 'The Naughty Lister never marked which clues they read.' : 'The Naughty Lister left every note alone and read every clue in full.');
-      how = nS ? `Sabotaged tiles are labelled with the letters of the Naughty Lister's name, in order. ${name.toUpperCase()} starts ${d.letters.join('-')}.${nL ? ' A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.' : ''}` : nL ? 'A padded clue says "somewhere", "within" or "half". No dealt clue ever does. Who read one?' : 'No sabotage, no letters, no trace.';
+      const P = d.players || game.players.length;
+      const slotLines = (d.slots || []).map(sl => { const st = ((sl - 1) % P) + 1; return `slot ${sl} is seat #${st}${sl > P ? ` (${sl} = ${Math.floor((sl - 1) / P)} × ${P} + ${st})` : ''}`; });
+      how = nS
+        ? `Notes were dealt round the table in seat order: slot 1 to seat #1, slot 2 to seat #2, and round again. Find a sabotaged tile's true slot and count round a table of ${P}: ${slotLines.join('; ')}. ${name} was seat #${seat}.${nL ? ' A padded clue says "somewhere", "within" or "half"; no dealt clue ever does.' : ''}`
+        : d.letters && d.letters.length ? `Recorded by an older build: sabotaged tiles carried the letters ${d.letters.join('-')}.`
+        : nL ? 'A padded clue says "somewhere", "within" or "half". No dealt clue ever does. Who read one?' : 'No sabotage, no trace.';
     } else if (r.type === 'reindeer') {
-      what = r.strength ? `The Naughty Lister padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Naughty Lister never marked which lines they read.' : 'The Naughty Lister read every fact in full.');
-      how = r.strength ? (d.tellDeer ? `Every padded fact the Naughty Lister read was about ${d.tellDeer}, who stood in position ${d.pos}. ${name} was seat #${seat}. The words gave nothing away; the reindeer did.` : 'Recorded by an older build: the wording was the trace.') : 'Nothing padded, nothing to find.';
+      if (d.noMenu) {
+        what = `The Naughty Lister held ${d.dealt} true fact${d.dealt === 1 ? '' : 's'} and no menu. Anything misleading this round was said out loud, in their own words.`;
+        how = 'No digital trace in the stable. Think back to who read what, and whose facts turned out not to fit the final lineup.';
+      } else {
+        what = r.strength ? `The Naughty Lister padded ${r.strength} fact${r.strength > 1 ? 's' : ''}, true but saying less: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Naughty Lister never marked which lines they read.' : 'The Naughty Lister read every fact in full.');
+        how = r.strength ? (d.tellDeer ? `Every padded fact the Naughty Lister read was about ${d.tellDeer}, who stood in position ${d.pos}. ${name} was seat #${seat}. The words gave nothing away; the reindeer did.` : 'Recorded by an older build: the wording was the trace.') : 'Nothing padded, nothing to find.';
+      }
     } else if (r.type === 'suspect') {
       what = r.strength ? `The Naughty Lister read ${r.strength} padded clue${r.strength > 1 ? 's' : ''}, true but ruling out fewer faces: ${d.padded.map(x => `"${x}"`).join(' ')}` : (d.unmarked ? 'The Naughty Lister never marked which lines they read.' : 'The Naughty Lister read every clue in full.');
       how = r.strength ? (d.named ? `${d.named === r.strength ? 'Every one of them' : `${d.named} of them`} leaned on suspect #${(d.tellIdx || 0) + 1}, who was never the culprit. ${name} was seat #${seat}.` : 'They named no one; the only trace is that they ruled out less than the clues around them.') : 'No padding, no pointer.';
@@ -1259,7 +1281,7 @@ export function resumeTask(game) {
   return { ok: true, paused: false };
 }
 
-export const WRONG_GUESS_PENALTY = 30;
+export const WRONG_GUESS_PENALTY = 15;
 
 export function submitAnswer(game, payload) {
   const t = game.task;
@@ -1274,25 +1296,30 @@ export function submitAnswer(game, payload) {
       t.board = Object.assign({}, t.board || {}, { slots: sent.map(l => l || null) });
       if (Array.isArray(payload.locked)) t.board.locked = payload.locked.filter(l => typeof l === 'string').slice(0, trueSlots.length);
     }
-    // No naming the carol until every tile sits in its true slot (sabotaged notes included: the slot is the slot).
+    // Fixed tiles never move, whatever a client sends.
+    if (t.board && t.board.fixed && t.board.fixed.some(f => t.board.slots[(t.secret.tiles[f] || {}).slot] !== f)) throw new Error('The tiles already in place cannot move');
+    // No naming the carol until every tile is placed and at least two-thirds stand in their true slot.
     const slots = (t.board && t.board.slots) || [];
-    if (!t.pub.cluesOpen || slots.length !== trueSlots.length || !trueSlots.every((l, i) => slots[i] === l)) {
+    const need = Math.ceil(trueSlots.length * CAROL_RIGHT_SHARE);
+    const correct = trueSlots.filter((l, i) => slots[i] === l).length;
+    if (!t.pub.cluesOpen || slots.length !== trueSlots.length || slots.some(l => !l) || correct < need) {
       const filled = slots.filter(Boolean).length;
       let err;
       if (filled < trueSlots.length) err = new Error(`Place every tile first (${filled} of ${trueSlots.length} placed)`);
       else {
-        // A full but wrong board: say how many notes stand in the right slot (never which), on every screen.
-        const correct = trueSlots.filter((l, i) => slots[i] === l).length;
-        t.pub.lastCheck = { correct, total: trueSlots.length, n: (t.pub.lastCheck ? t.pub.lastCheck.n : 0) + 1, at: Date.now() };
-        err = new Error(`Not every note is in its right place yet: ${correct} of ${trueSlots.length} are.`);
+        // A full board with too many notes wrong: say how many stand right (never which), on every screen.
+        t.pub.lastCheck = { correct, total: trueSlots.length, need, n: (t.pub.lastCheck ? t.pub.lastCheck.n : 0) + 1, at: Date.now() };
+        err = new Error(`Not enough notes in the right place yet: ${correct} of ${trueSlots.length} are, and you need ${need}.`);
       }
       err.save = true; // the refusal changed state (board, last check): the handler saves before reporting it
       throw err;
     }
     solved = titleMatches(payload && payload.answer, { title: t.secret.title, aliases: t.secret.aliases });
   } else if (t.type === 'reindeer') {
-    const order = payload && payload.order;
+    let order = payload && payload.order;
     if (!Array.isArray(order) || order.length !== 9) throw new Error('Place all nine reindeer first');
+    if ((t.pub.fixed || []).some(f => order[f.pos] !== f.name)) throw new Error('The reindeer already in place cannot move');
+    if (order.some(n => !n)) throw new Error('Place all nine reindeer first');
     const correct = order.filter((n, i) => n === t.secret.order[i]).length;
     solved = correct === 9;
     if (!solved) { // feedback for the table: how many stand in the right spot (never which)
@@ -1311,7 +1338,7 @@ export function submitAnswer(game, payload) {
     return { ok: true, solved: true };
   }
   t.lastWrong = Date.now();
-  // Unlimited guesses, but each wrong one costs 30 seconds of clock (the clock may run out).
+  // Unlimited guesses, but each wrong one costs 15 seconds of clock (the clock may run out).
   t.startedAt -= WRONG_GUESS_PENALTY * 1000;
   t.penalty = (t.penalty || 0) + WRONG_GUESS_PENALTY;
   pushLog(game, `Wrong answer on ${t.title}. ${WRONG_GUESS_PENALTY} seconds off the clock.`);
@@ -1327,7 +1354,18 @@ export function updateBoard(game, board) {
   if (!t || t.status !== 'active') throw new Error('Task is not active');
   const s = JSON.stringify(board || {});
   if (s.length > 3000) throw new Error('Board too large');
-  t.board = JSON.parse(s);
+  const fixed = (t.board && t.board.fixed) || [];
+  const next = JSON.parse(s);
+  if (fixed.length) {
+    // Fixed tiles stay where the deal put them, whatever a client sends, and stay locked.
+    const slotOfFixed = (l) => t.type === 'carol' ? (t.secret.tiles[l] || {}).slot : (t.pub.fixed.find(f => f.name === l) || {}).pos;
+    next.slots = Array.isArray(next.slots) ? next.slots.map(l => fixed.includes(l) ? null : l) : [...(t.board.slots || [])];
+    fixed.forEach(l => { const i = slotOfFixed(l); if (i != null) next.slots[i] = l; });
+    next.locked = [...new Set([...(Array.isArray(next.locked) ? next.locked : []), ...fixed])];
+    next.fixed = [...fixed];
+    if (next.bench) fixed.forEach(l => { delete next.bench[l]; });
+  }
+  t.board = next;
   return { ok: true };
 }
 
@@ -1382,7 +1420,7 @@ export function redactState(game, viewerId) {
   let task = null;
   if (t) {
     task = {
-      type: t.type, title: t.title, brief: t.brief, status: t.status, chapter: CHAPTERS[t.type] || null,
+      type: t.type, title: t.title, brief: t.brief, status: t.status, chapter: storyFor(game.story).chapters[t.type] || null,
       duration: t.duration, startedAt: t.startedAt, pausedAt: t.pausedAt || null, penalty: t.penalty || 0,
       lastWrong: t.lastWrong || null,
       board: t.board, pub: t.pub, result: t.status === 'result' ? t.result : null
@@ -1414,8 +1452,10 @@ export function redactState(game, viewerId) {
     status: game.status,
     players: game.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, seat: p.seat || null })),
     tvLive: !!(game.tvSeen && Date.now() - game.tvSeen < 15000),
-    briefing: game.state.phase === 'role' ? BRIEFING : undefined,
-    chapter: game.state.phase === 'accuse' ? VOTE_CHAPTER : undefined,
+    briefing: game.state.phase === 'role' ? storyFor(game.story).briefing : undefined,
+    chapter: game.state.phase === 'accuse' ? storyFor(game.story).voteChapter : undefined,
+    story: game.story ? { id: game.story.id, name: storyFor(game.story).name } : undefined,
+    stories: game.state.phase === 'lobby' ? { list: STORY_LIST, default: DEFAULT_STORY } : undefined,
     pots: game.pots,
     taskIdx: game.taskIdx,
     taskCount: game.taskPlan.length,

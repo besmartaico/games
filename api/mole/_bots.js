@@ -41,10 +41,10 @@ export function planTaskBots(game) {
     const mine = t.perPlayer[b.id] || {};
     if (t.type === 'carol') {
       // Bots submit all their notes at once, somewhere in the first 40 s. A Naughty Lister bot
-      // sabotages each note with a 35% chance (one in four of those is the fart).
+      // sabotages each note with a 35% chance: a fart, a cow or a sheep.
       const choices = {};
       (mine.notes || []).forEach(n => {
-        choices[n.n] = (mole && chance(0.35)) ? (chance(0.25) ? 'fart' : 'off') : 'true';
+        choices[n.n] = (mole && chance(0.35)) ? pick(['fart', 'moo', 'baa']) : 'true';
       });
       const at = start + rnd(5000, 40000);
       q.push({ at, bot: b.id, kind: 'notes', choices });

@@ -9,22 +9,22 @@ export const TASK_META = {
   carol: {
     title: 'Name That Carol',
     duration: 600,
-    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Submit them blind. Once every note is in, the notes appear as anonymous tiles on the shared screen (tap any tile to hear it) and each of you gets a private clue for each of your notes. Read your clues aloud, work out the order together, and the host places the tiles. Play what is on the board from the shared screen as often as you like. Only once every tile is in its right place can you name the carol; every wrong name costs 30 seconds.'
+    brief: 'A carol has been chopped into single notes and dealt to your phones, three each. Submit them blind. Once every note is in, the notes appear as anonymous tiles on the shared screen (tap any tile to hear it) and each of you gets a private clue for each of your notes. Read your clues aloud, work out the order together, and the host places the tiles. Play what is on the board from the shared screen as often as you like. Only once every tile is in its right place can you name the carol; every wrong name costs 15 seconds.'
   },
   reindeer: {
     title: 'Reindeer Lineup',
     duration: 900,
-    brief: 'Nine reindeer stand in a secret order, 1 at the front. Each phone holds true facts about the order. Read your facts out loud, work it out together, and the host arranges the reindeer on the shared screen. Every wrong lineup costs 30 seconds, and the screen tells you how many reindeer were in the right spot.'
+    brief: 'Nine reindeer stand in a secret order, 1 at the front. Each phone holds true facts about the order. Read your facts out loud, work it out together, and the host arranges the reindeer on the shared screen. Two reindeer are already in their spots. Every wrong lineup costs 15 seconds, and the screen tells you how many reindeer were in the right spot.'
   },
   suspect: {
     title: 'Sketch the Suspect',
     duration: 480,
-    brief: 'The Naughty Lister did not carry the big present out alone. The accomplice is standing in a line of ten. Each phone holds witness statements that rule faces out: what the accomplice does not wear, who they match, who stood beside them. Read yours aloud, cross faces off together, and the host accuses one. Every wrong accusation costs 30 seconds.'
+    brief: 'The Naughty Lister did not carry the big present out alone. The accomplice is standing in a line of ten. Each phone holds witness statements that rule faces out: what the accomplice does not wear, who they match, who stood beside them. Read yours aloud, cross faces off together, and the host accuses one. Every wrong accusation costs 15 seconds.'
   },
   telephone: {
     title: 'Telephone',
     duration: 720,
-    brief: 'A secret Christmas scene is passed down a secret chain: draw it, describe the drawing, draw the description, and so on. Only the final result is shown. The table agrees on a guess, the host types it in, the original scene comes out beside it, and the host rules. Miss, and the whole chain is shown with names, 30 seconds come off the clock, and a new scene starts with the next person in line. Keep going until one lands.'
+    brief: 'A secret Christmas scene is passed down a secret chain: draw it, describe the drawing, draw the description, and so on. Only the final result is shown. The table agrees on a guess, the host types it in, the original scene comes out beside it, and the host rules. Miss, and the whole chain is shown with names, 15 seconds come off the clock, and a new scene starts with the next person in line. Keep going until one lands.'
   }
 };
 
@@ -93,34 +93,19 @@ export const CAROLS = [
 
 // Special "note" value the Naughty Lister can submit instead of a pitch.
 export const FART = 0;
+// Two more sabotage sounds: a cow and a sheep. Like the fart, they play for the note's full length.
+export const MOO = -1;
+export const BAA = -2;
+export const SABOTAGE_SOUNDS = { fart: FART, moo: MOO, baa: BAA };
 
 export const REINDEER = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen', 'Rudolph'];
 
 export const TELEPHONE_PROMPTS = [
-  'Santa stuck in a chimney',
-  'A snowman melting by the fireplace',
-  'Reindeer eating all the Christmas cookies',
-  'An elf wrapping a cat as a present',
-  'Grandma asleep under the Christmas tree',
-  'A gingerbread man running from a dog',
-  'Santa doing yoga on the roof',
-  'A penguin opening presents',
-  'A reindeer wearing pajamas',
-  'A Christmas tree on roller skates',
-  'Mrs. Claus driving the sleigh',
-  'A snowball fight between elves',
-  'Santa stuck in traffic',
-  'An angry snowman holding a hair dryer',
-  'Elves on strike with picket signs',
-  'Santa eating pizza in the sleigh',
-  'A gift box with legs running away',
-  'A nutcracker brushing his teeth',
-  'Carolers singing to a confused dog',
-  'A polar bear in a Santa hat eating ice cream',
-  'A reindeer stuck in a Christmas wreath',
-  'Santa falling asleep in a bathtub full of candy canes',
-  'An elf riding a candy cane like a horse',
-  'A snowman sunbathing at the beach'
+  'Santa surfing', 'Melting snowman', 'Reindeer yoga', 'Elf selfie', 'Snowball fight', 'Burnt cookies',
+  'Dancing penguin', 'Stuck chimney', 'Sleeping Santa', 'Angry elf', 'Giant candy cane', 'Sledding dog',
+  'Reindeer pajamas', 'Christmas pizza', 'Skiing snowman', 'Santa fishing', 'Elf karaoke', 'Flying gingerbread',
+  'Cat ornament', 'Snow angel', 'Reindeer dentist', 'Santa bowling', 'Frozen mailbox', 'Elf wedding',
+  'Penguin sleigh', 'Santa haircut', 'Snowman barbecue', 'Reindeer traffic', 'Grumpy snowman', 'Santa napping'
 ];
 
 export const TELEPHONE_DRAW_SECONDS = 75;

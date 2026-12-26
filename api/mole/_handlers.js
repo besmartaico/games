@@ -106,7 +106,7 @@ export async function action(req, res) {
   switch (name) {
     case 'addBot': result = addBot(game); break;
     case 'removeBot': result = removeBot(game); break;
-    case 'startGame': startGame(game, payload && payload.moleMode); break;
+    case 'startGame': startGame(game, payload && payload.moleMode, payload && payload.story); break;
     case 'beginTasks': beginTasks(game); break;
     case 'beginTask': beginTask(game); break;
     case 'submitNote': result = submitNote(game, playerId, Number(payload && payload.n), payload && payload.choice); break;

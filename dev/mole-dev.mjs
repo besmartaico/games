@@ -31,7 +31,7 @@ async function devSolve(code) {
   if (!game || !game.task || game.task.status !== 'active') return { ok: false };
   const t = game.task;
   if (t.type === 'carol' && t.secret.trueSlots) {
-    t.board = { slots: [...t.secret.trueSlots], bench: {} };
+    t.board = Object.assign({}, t.board || {}, { slots: [...t.secret.trueSlots], bench: {} });
     await lib.saveGame(game);
     return { ok: true, title: t.secret.title };
   }
